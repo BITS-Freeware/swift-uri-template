@@ -1,13 +1,10 @@
 import XCTest
 @testable import URITemplate
 
-/// M0 harness: the vendored suites load, have the expected case counts,
-/// and every case is run and listed (not skipped silently).
-///
-/// Expansion is a placeholder until M3, so the failing cases are listed in
-/// the test output. Each milestone tightens this test to assert that its
-/// suite's cases pass (M3: levels 1-2, M4: spec examples, M5: extended and
-/// negative).
+/// M1 harness: the vendored suites load with the expected case counts, every
+/// positive template parses, and every negative template fails to parse or
+/// expand. Real expansion (levels 1-4) arrives in M3/M4; from then on this
+/// file asserts the expansion results too.
 final class ConformanceHarnessTests: XCTestCase {
 
     func testSuitesLoadWithExpectedCaseCounts() throws {
@@ -21,34 +18,53 @@ final class ConformanceHarnessTests: XCTestCase {
         XCTAssertEqual(total, 270, "all four suites together")
     }
 
-    /// Runs every case and lists the ones whose expansion does not match
-    /// any acceptable result. Until M3+ the placeholder expansion fails
-    /// them all; the listing keeps that visible.
-    func testAllCasesAreRunAndListed() throws {
+    /// Every positive template must parse.
+    func testAllPositiveTemplatesParse() throws {
         var failures: [String] = []
-        for suite in SuiteLoader.suites {
+        for suite in SuiteLoader.suites where suite.name != "negative-tests.json" {
             let cases = try SuiteLoader.load(suite.name)
             for (i, c) in cases.enumerated() {
-                let flat = c.variables.reduce(into: [String: String]()) { acc, kv in
-                    if let s = kv.value.stringValue { acc[kv.key] = s }
-                }
-                // Negative cases must fail to parse or expand; the
-                // placeholder does neither, so they are listed too.
-                let ok: Bool
-                if c.negative {
-                    ok = false
-                } else {
-                    let result = URITemplate(c.template).expand(flat)
-                    ok = c.expected.contains(result)
-                }
-                if !ok {
-                    let tag = c.negative ? "(negative)" : ""
-                    failures.append("\(suite.name)#\(i): \(c.template) \(tag)")
+                do {
+                    _ = try URITemplate(c.template)
+                } catch {
+                    failures.append("\(suite.name)#\(i): \(c.template): \(error)")
                 }
             }
         }
-        print("Conformance: \(failures.count) of 270 cases not passing yet (placeholder expansion).")
-        for line in failures.prefix(10) { print("  \(line)") }
-        if failures.count > 10 { print("  ... and \(failures.count - 10) more") }
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) positive templates failed to parse:\n" +
+                    failures.prefix(10).joined(separator: "\n"))
+        }
+    }
+
+    /// Every negative template must fail to parse or expand.
+    func testAllNegativeTemplatesFail() throws {
+        let cases = try SuiteLoader.load("negative-tests.json")
+        var failures: [String] = []
+        for (i, c) in cases.enumerated() {
+            do {
+                let t = try URITemplate(c.template)
+                let values = c.variables.mapValues { Value.from($0) }
+                _ = try t.expand(with: values)
+                failures.append("#\(i): \(c.template) parsed and expanded (should fail)")
+            } catch {
+                // Expected: parse or expansion failed.
+            }
+        }
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) negative templates did not fail:\n" +
+                    failures.prefix(10).joined(separator: "\n"))
+        }
+    }
+}
+
+extension Value {
+    /// Converts a harness suite variable into a `Value`.
+    static func from(_ v: Variable) -> Value {
+        switch v {
+        case .string(let s): return .string(s)
+        case .list(let a): return .list(a)
+        case .assoc(let o): return .assoc(o.map { AssocEntry(name: $0.key, value: $0.value) })
+        }
     }
 }
