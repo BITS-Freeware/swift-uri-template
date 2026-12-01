@@ -1,0 +1,19 @@
+{
+  "" : {
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate-primary.dia",
+    "emit-module-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate-primary-emit-module.dia",
+    "pch" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate-primary.swiftdeps"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/URITemplate/URITemplate.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.dia",
+    "index-unit-output-path" : "/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplate-t.build/Objects-normal/arm64/URITemplate~partial.swiftmodule"
+  }
+}

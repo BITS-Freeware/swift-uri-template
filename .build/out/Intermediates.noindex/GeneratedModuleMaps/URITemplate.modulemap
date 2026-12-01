@@ -1,0 +1,4 @@
+module URITemplate {
+header "URITemplate-Swift.h"
+export *
+}

@@ -1,0 +1,49 @@
+{
+  "" : {
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/URITemplateTests-primary.dia",
+    "emit-module-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/URITemplateTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/URITemplateTests-primary-emit-module.dia",
+    "pch" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/URITemplateTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/URITemplateTests-primary.swiftdeps"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/DerivedSources/resource_bundle_accessor.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.dia",
+    "index-unit-output-path" : "/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/resource_bundle_accessor~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Tests/URITemplateTests/ConformanceHarness.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.dia",
+    "index-unit-output-path" : "/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarness~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Tests/URITemplateTests/ConformanceHarnessTests.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.dia",
+    "index-unit-output-path" : "/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/URITemplate.build/Debug/URITemplateTests-p.build/Objects-normal/arm64/ConformanceHarnessTests~partial.swiftmodule"
+  }
+}
