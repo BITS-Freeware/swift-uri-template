@@ -190,18 +190,19 @@ final class ParserTests: XCTestCase {
         XCTAssertFalse(p.expressions[1].varspecs[1].explode)
     }
 
-    // MARK: Expansion guard (prefix on composite)
+    // MARK: Expansion guards (level 1-2)
 
     func testPrefixOnCompositeValueThrows() {
         let t = try! URITemplate("{keys:1}")
         XCTAssertThrowsError(try t.expand(with: ["keys": .list(["a", "b"])])) {
-            XCTAssertEqual($0 as? ExpansionError,
-                           .prefixOnComposite(varname: "keys"))
+            XCTAssertEqual($0 as? ExpansionError, .unsupportedModifier)
         }
     }
 
-    func testPrefixOnStringValueDoesNotThrow() throws {
-        let t = try URITemplate("{var:1}")
-        XCTAssertEqual(try t.expand(with: ["var": .string("hello")]), "{var:1}")
+    func testPrefixOnStringValueThrows() {
+        let t = try! URITemplate("{var:1}")
+        XCTAssertThrowsError(try t.expand(with: ["var": .string("hello")])) {
+            XCTAssertEqual($0 as? ExpansionError, .unsupportedModifier)
+        }
     }
 }

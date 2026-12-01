@@ -24,6 +24,9 @@ public struct ConformanceCase: Equatable {
     public let expected: [String]
     public let variables: [String: Variable]
     public let negative: Bool
+    /// The RFC 6570 level (1-4) the case belongs to, if the suite section
+    /// declares one. `nil` when the section has no `level` field.
+    public let level: Int?
 }
 
 /// Loads the vendored uritemplate-test suite files.
@@ -53,6 +56,7 @@ public enum SuiteLoader {
             }
             let variables = (section["variables"] as? [String: Any]) ?? [:]
             let parsedVars = parseVariables(variables)
+            let level = (section["level"] as? Int)
             for tc in testcases {
                 guard tc.count >= 2, let template = tc[0] as? String else {
                     throw HarnessError.badCase(sectionName)
@@ -60,13 +64,13 @@ public enum SuiteLoader {
                 // Negative cases use `false` as the expected result: the
                 // template must fail to parse or expand.
                 if tc[1] is NSNull || (tc[1] as? Bool) == false {
-                    cases.append(ConformanceCase(template: template, expected: [], variables: parsedVars, negative: true))
+                    cases.append(ConformanceCase(template: template, expected: [], variables: parsedVars, negative: true, level: level))
                     continue
                 }
                 guard let expected = parseExpected(tc[1]) else {
                     throw HarnessError.badCase(sectionName)
                 }
-                cases.append(ConformanceCase(template: template, expected: expected, variables: parsedVars, negative: false))
+                cases.append(ConformanceCase(template: template, expected: expected, variables: parsedVars, negative: false, level: level))
             }
         }
         return cases
