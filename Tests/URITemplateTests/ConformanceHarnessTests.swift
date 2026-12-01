@@ -60,7 +60,12 @@ final class ConformanceHarnessTests: XCTestCase {
 
 extension Value {
     /// Converts a harness suite variable into a `Value`.
-    static func from(_ v: Variable) -> Value {
+    ///
+    /// Returns `Self` (not `Value`): once `Value` conforms to
+    /// `ExpressibleByDictionaryLiteral`, the name `Value.Value` inside this
+    /// extension resolves to that protocol's associated type (`String`),
+    /// shadowing the enum. `Self` avoids the collision.
+    static func from(_ v: Variable) -> Self {
         switch v {
         case .string(let s): return .string(s)
         case .list(let a): return .list(a)

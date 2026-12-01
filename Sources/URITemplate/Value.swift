@@ -1,10 +1,5 @@
 import Foundation
 
-/// A variable value for expansion (RFC 6570 section 2.3).
-///
-/// M1 introduces the minimal shape needed by the parser's expansion guard
-/// (distinguishing composite values). M2 adds the literal conformances and
-/// the undefined value.
 /// One name/value pair of an associative-array value.
 public struct AssocEntry: Equatable {
     public let name: String
@@ -16,21 +11,62 @@ public struct AssocEntry: Equatable {
     }
 }
 
+/// A variable value for expansion (RFC 6570 section 2.3).
+///
+/// A value is a string, a list of strings, or an associative array of
+/// strings (pair order kept), or undefined. An empty list or an empty
+/// associative array produces no output during expansion, the same as an
+/// undefined value (RFC 6570 section 2.3); see `isUndefined`.
 public enum Value: Equatable {
     case string(String)
     case list([String])
     case assoc([AssocEntry])
+    case undefined
 
     /// True for list and associative-array values.
     public var isComposite: Bool {
         switch self {
-        case .string: return false
+        case .string, .undefined: return false
         case .list, .assoc: return true
         }
     }
 
+    /// True when the value is undefined, or is an empty list or empty
+    /// associative array — all of which produce no output during expansion
+    /// (RFC 6570 section 2.3). An empty string is a defined value and does
+    /// not count.
+    public var isUndefined: Bool {
+        switch self {
+        case .undefined: return true
+        case .string: return false
+        case .list(let a): return a.isEmpty
+        case .assoc(let a): return a.isEmpty
+        }
+    }
+
+    /// The string, if this is a string value.
     public var stringValue: String? {
         if case .string(let s) = self { return s }
         return nil
+    }
+}
+
+// MARK: - Literal conformances
+
+extension Value: ExpressibleByStringLiteral {
+    public init(stringLiteral value: String) {
+        self = .string(value)
+    }
+}
+
+extension Value: ExpressibleByArrayLiteral {
+    public init(arrayLiteral elements: String...) {
+        self = .list(Array(elements))
+    }
+}
+
+extension Value: ExpressibleByDictionaryLiteral {
+    public init(dictionaryLiteral elements: (String, String)...) {
+        self = .assoc(elements.map { AssocEntry(name: $0.0, value: $0.1) })
     }
 }

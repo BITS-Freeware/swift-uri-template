@@ -1,14 +1,13 @@
 # Status
 
-- **Current milestone:** M1 (parser) — done, CI green.
-- **Last done:** M1 parser: strict RFC 6570 section 2 ABNF. Operators
-  `+ # . / ; ? &`, reserved `= , ! @ |` rejected, variable lists, `:N`
-  prefix (1..9999, no leading zero), `*` explode, percent-encoded names;
-  errors carry the 0-based char position. Per-rule unit tests (ParserTests,
-  22 tests) + vendored harness (3 tests). All 25 pass.
-- **Next step:** M2 — `URITemplate.Value`: string / list / associative
-  array (keeps pair order), literal conformances, undefined distinct from
-  empty. Unit tests cover each kind incl. empty list + empty assoc array.
+- **Current milestone:** M2 (Values) — done, pending CI.
+- **Last done:** M2 `Value`: `.string` / `.list` / `.assoc([AssocEntry])`
+  (pair order kept) / `.undefined`; `isUndefined` true for undefined + empty
+  list + empty assoc (RFC 6570 2.3), empty string is defined; literal
+  conformances (string/array/dictionary). 10 ValueTests. 35 tests pass.
+- **Next step:** M3 — levels 1 and 2 expansion: simple string, reserved
+  (`+`), fragment (`#`); unreserved + reserved char sets; keep existing
+  percent-encoded triplets as-is in reserved expansion.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -30,3 +29,4 @@
 - 2026-12-01: M0 skeleton: package, check.sh, CI, vendored suite (270 cases), harness. 2 tests.
 - 2026-12-01: M1 parser + per-rule unit tests; 25 tests pass, 36/36 negative cases fail.
 - 2026-12-01: untracked .build/ (was committed in M0) + .gitignore; CI green on main.
+- 2026-12-01: M2 Value kinds + undefined/empty distinction + literal conformances; 35 tests pass.
