@@ -1,6 +1,6 @@
 # Status
 
-- **Current milestone:** M2 (Values) — done, pending CI.
+- **Current milestone:** M2 (Values) — done, CI green.
 - **Last done:** M2 `Value`: `.string` / `.list` / `.assoc([AssocEntry])`
   (pair order kept) / `.undefined`; `isUndefined` true for undefined + empty
   list + empty assoc (RFC 6570 2.3), empty string is defined; literal
