@@ -1,6 +1,6 @@
 # Status
 
-- **Current milestone:** M1 (parser) — done, pending CI.
+- **Current milestone:** M1 (parser) — done, CI green.
 - **Last done:** M1 parser: strict RFC 6570 section 2 ABNF. Operators
   `+ # . / ; ? &`, reserved `= , ! @ |` rejected, variable lists, `:N`
   prefix (1..9999, no leading zero), `*` explode, percent-encoded names;
@@ -29,3 +29,4 @@
 - 2026-12-01: repository set up with README, AGENTS, ROADMAP and STATUS.
 - 2026-12-01: M0 skeleton: package, check.sh, CI, vendored suite (270 cases), harness. 2 tests.
 - 2026-12-01: M1 parser + per-rule unit tests; 25 tests pass, 36/36 negative cases fail.
+- 2026-12-01: untracked .build/ (was committed in M0) + .gitignore; CI green on main.
