@@ -1,56 +1,92 @@
 import Foundation
 
-/// A URI Template (RFC 6570). Parse and expand; matching arrives in M6.
+/// A parsed URI Template (RFC 6570).
+///
+/// Create one from a template string; it is parsed immediately and throws
+/// `TemplateError` (with a character position) if the template is not valid.
+/// Expansion is then done with a name-to-`Value` dictionary.
 public struct URITemplate {
+    public let parsed: ParsedTemplate
     public let template: String
-    private let parsed: ParsedTemplate
 
-    /// Creates a template, parsing it immediately.
-    ///
-    /// Throws `TemplateError` (with a character position) if the template
-    /// does not match the RFC 6570 section 2 grammar.
+    /// Parses the template. Throws `TemplateError` if it is not valid.
     public init(_ template: String) throws {
-        self.template = template
         self.parsed = try URITemplateParser.parse(template)
+        self.template = template
     }
-
-    /// The parsed form (literals and expressions).
-    public var parse: ParsedTemplate { parsed }
 
     /// Expands the template with the given values.
     ///
-    /// M1: real expansion arrives in M3 (levels 1-2) and M4 (levels 3-4).
-    /// For now this enforces the one expansion rule the negative suite needs
-    /// at M1 — a prefix modifier on a composite value is an error (RFC 6570
-    /// section 2.4.1: "Prefix modifiers are not applicable to variables that
-    /// have composite values") — and otherwise returns the unexpanded
-    /// template.
+    /// M3: levels 1 and 2 (simple string, reserved `+`, fragment `#`).
+    /// Level 3+ features (multiple values, named operators, prefix, explode)
+    /// throw `ExpansionError`.
     public func expand(with values: [String: Value]) throws -> String {
-        for expr in parsed.expressions {
-            for vs in expr.varspecs {
-                if vs.prefix != nil, let v = values[vs.name], v.isComposite {
-                    throw ExpansionError.prefixOnComposite(varname: vs.name)
-                }
+        var out = ""
+        for part in parsed.parts {
+            switch part {
+            case .literal(let s):
+                out += percentEncode(s, keepReserved: true, keepTriplets: true)
+            case .expression(let e):
+                out += try expandExpression(e, values)
             }
         }
-        return template
+        return out
+    }
+
+    private func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
+        // M3: levels 1 and 2 only. Only the no-operator, `+`, and `#`
+        // operators are supported; the named operators are level 3.
+        switch e.op {
+        case nil, .plus, .hash:
+            break
+        case .dot, .slash, .semicolon, .question, .ampersand:
+            throw ExpansionError.unsupportedOperator
+        }
+        // Levels 1-2: a single value, no prefix, no explode.
+        guard e.varspecs.count == 1 else {
+            throw ExpansionError.multipleValues
+        }
+        let varspec = e.varspecs[0]
+        guard varspec.prefix == nil, !varspec.explode else {
+            throw ExpansionError.unsupportedModifier
+        }
+        let value = values[varspec.name] ?? .undefined
+        if value.isUndefined {
+            return ""
+        }
+        guard let s = value.stringValue else {
+            throw ExpansionError.compositeValue
+        }
+        switch e.op {
+        case nil:
+            return percentEncode(s, keepReserved: false, keepTriplets: false)
+        case .plus:
+            return percentEncode(s, keepReserved: true, keepTriplets: true)
+        case .hash:
+            return "#" + percentEncode(s, keepReserved: true, keepTriplets: true)
+        default:
+            throw ExpansionError.unsupportedOperator
+        }
     }
 }
 
-/// An expansion-time error.
-public struct ExpansionError: Error, Equatable, CustomStringConvertible {
-    public enum Kind: Equatable {
-        case prefixOnComposite(varname: String)
-    }
-    public let kind: Kind
-    public var description: String {
-        switch kind {
-        case .prefixOnComposite(let name):
-            return "prefix modifier is not applicable to composite value '\(name)'"
-        }
-    }
+/// An expansion error.
+public enum ExpansionError: Error, Equatable, CustomStringConvertible {
+    case prefixOnComposite(String)
+    case prefixOnUndefined(String)
+    case unsupportedOperator
+    case multipleValues
+    case unsupportedModifier
+    case compositeValue
 
-    public static func prefixOnComposite(varname: String) -> ExpansionError {
-        ExpansionError(kind: .prefixOnComposite(varname: varname))
+    public var description: String {
+        switch self {
+        case .prefixOnComposite(let n): return "prefix modifier on composite value for \"\(n)\""
+        case .prefixOnUndefined(let n): return "prefix modifier on undefined value for \"\(n)\""
+        case .unsupportedOperator: return "operator not supported at levels 1-2"
+        case .multipleValues: return "multiple values not supported at levels 1-2"
+        case .unsupportedModifier: return "prefix or explode modifier not supported at levels 1-2"
+        case .compositeValue: return "composite value not supported at levels 1-2"
+        }
     }
 }
