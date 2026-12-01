@@ -1,9 +1,0 @@
-Target dependency graph (4 targets)
-Target 'AllExcludingTests' in project 'Aggregate'
-➜ Explicit dependency on target 'URITemplate_URITemplateTests' in project 'URITemplate'
-➜ Explicit dependency on target 'URITemplate-product' in project 'URITemplate'
-➜ Explicit dependency on target 'URITemplate' in project 'URITemplate'
-Target 'URITemplate-product' in project 'URITemplate'
-➜ Explicit dependency on target 'URITemplate' in project 'URITemplate'
-Target 'URITemplate' in project 'URITemplate' (no dependencies)
-Target 'URITemplate_URITemplateTests' in project 'URITemplate' (no dependencies)
