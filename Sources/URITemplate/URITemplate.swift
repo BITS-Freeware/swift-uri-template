@@ -193,6 +193,15 @@ public struct URITemplate {
             return parts.joined(separator: "")
         }
     }
+
+    /// Matches the URI against the template, returning the variables that
+    /// would expand to it. Returns `nil` if the URI does not match.
+    ///
+    /// Throws `MatchError.ambiguousTemplate` if the template's expressions
+    /// cannot be separated unambiguously (see `docs/MATCHING.md`).
+    public func match(_ uri: String) throws -> [String: Value]? {
+        try MatchEngine(template: self, uri: uri).run()
+    }
 }
 
 /// An expansion error.
@@ -204,6 +213,23 @@ public enum ExpansionError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .prefixOnComposite(let n): return "prefix modifier on composite value for \"\(n)\""
         case .prefixOnUndefined(let n): return "prefix modifier on undefined value for \"\(n)\""
+        }
+    }
+}
+
+/// A matching error.
+public enum MatchError: Error, Equatable, CustomStringConvertible {
+    /// The template's expressions cannot be separated unambiguously: an
+    /// expression is immediately followed by another expression (or the end
+    /// of the template) with no literal text between them, and neither the
+    /// following expression's operator nor the preceding one provides a
+    /// delimiter that cannot appear inside a value. See `docs/MATCHING.md`.
+    case ambiguousTemplate(String)
+
+    public var description: String {
+        switch self {
+        case .ambiguousTemplate(let t):
+            return "ambiguous template \"\(t)\": an expression is not separated from what follows by literal text or an unambiguous operator delimiter"
         }
     }
 }
