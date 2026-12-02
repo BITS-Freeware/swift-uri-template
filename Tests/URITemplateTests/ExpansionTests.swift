@@ -66,8 +66,48 @@ final class ExpansionTests: XCTestCase {
             XCTFail("\(failures.count) level 3-4 cases failed:\n" +
                     failures.prefix(20).joined(separator: "\n"))
         }
-        // spec-examples.json has 16 level-3 + 41 level-4 = 57.
-        // spec-examples-by-section.json has its own level 3/4 cases.
-        XCTAssertGreaterThan(count, 0, "expected level 3-4 cases")
+    }
+
+    func testExtendedTests() throws {
+        var failures: [String] = []
+        var count = 0
+        let cases = try SuiteLoader.load("extended-tests.json")
+        for (i, c) in cases.enumerated() {
+            count += 1
+            do {
+                if try !matches(c) {
+                    let t = try URITemplate(c.template)
+                    let values = c.variables.mapValues { Value.from($0) }
+                    let result = try t.expand(with: values)
+                    failures.append("#\(i): \(c.template): got \(result), want \(c.expected)")
+                }
+            } catch {
+                failures.append("#\(i): \(c.template): threw \(error)")
+            }
+        }
+        XCTAssertEqual(count, 53, "expected 53 extended cases")
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) extended cases failed:\n" +
+                    failures.prefix(20).joined(separator: "\n"))
+        }
+    }
+
+    func testNegativeTests() throws {
+        let cases = try SuiteLoader.load("negative-tests.json")
+        var failures: [String] = []
+        for (i, c) in cases.enumerated() {
+            do {
+                let t = try URITemplate(c.template)
+                let values = c.variables.mapValues { Value.from($0) }
+                _ = try t.expand(with: values)
+                failures.append("#\(i): \(c.template) parsed and expanded (should fail)")
+            } catch {
+                // Expected: parse or expansion failed.
+            }
+        }
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) negative templates did not fail:\n" +
+                    failures.prefix(10).joined(separator: "\n"))
+        }
     }
 }

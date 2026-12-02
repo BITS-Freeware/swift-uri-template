@@ -2,15 +2,31 @@ import Foundation
 
 /// One variable value in a conformance suite: a string, a list of strings,
 /// or an associative array of strings (pair order kept).
-public enum Variable: Equatable {
+public enum Variable {
     case string(String)
     case list([String])
-    case assoc([String: String])
+    /// An associative array of strings; pairs in file order (the suite's
+    /// expected results depend on that order).
+    case assoc([(String, String)])
 
     public var stringValue: String? {
         switch self {
         case .string(let s): return s
         case .list, .assoc: return nil
+        }
+    }
+}
+
+extension Variable: Equatable {
+    public static func == (lhs: Variable, rhs: Variable) -> Bool {
+        switch (lhs, rhs) {
+        case (.string(let a), .string(let b)): return a == b
+        case (.list(let a), .list(let b)): return a == b
+        case (.assoc(let a), .assoc(let b)):
+            guard a.count == b.count else { return false }
+            for i in 0..<a.count where a[i] != b[i] { return false }
+            return true
+        default: return false
         }
     }
 }
@@ -44,30 +60,37 @@ public enum SuiteLoader {
             ?? Bundle.module.url(forResource: name, withExtension: nil) else {
             throw HarnessError.suiteNotFound(name)
         }
-        let data = try Data(contentsOf: url)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        let text = try String(contentsOf: url, encoding: .utf8)
+        // Parse with the ordered parser: JSONSerialization loses object key
+        // order, and the suite's expected results for associative-array
+        // variables depend on the key order in the file.
+        var parser = OrderedJSONParser(text)
+        let root = try parser.parse()
+        guard let sections = root.objectValue else {
             throw HarnessError.badSuite(name)
         }
         var cases: [ConformanceCase] = []
-        for (sectionName, sectionValue) in root {
-            guard let section = sectionValue as? [String: Any],
-                  let testcases = section["testcases"] as? [[Any]] else {
-                continue
+        for (sectionName, sectionValue) in sections {
+            guard let section = sectionValue.objectValue else { continue }
+            func field(_ f: String) -> JSONValue? {
+                section.first(where: { $0.0 == f })?.1
             }
-            let variables = (section["variables"] as? [String: Any]) ?? [:]
+            guard let testcases = field("testcases")?.arrayValue else { continue }
+            let variables = field("variables")?.objectValue ?? []
             let parsedVars = parseVariables(variables)
-            let level = (section["level"] as? Int)
+            let level = field("level")?.numberValue.map { Int($0) }
             for tc in testcases {
-                guard tc.count >= 2, let template = tc[0] as? String else {
+                guard let tcArr = tc.arrayValue, tcArr.count >= 2,
+                      let template = tcArr[0].stringValue else {
                     throw HarnessError.badCase(sectionName)
                 }
                 // Negative cases use `false` as the expected result: the
                 // template must fail to parse or expand.
-                if tc[1] is NSNull || (tc[1] as? Bool) == false {
+                if case .bool(false) = tcArr[1] {
                     cases.append(ConformanceCase(template: template, expected: [], variables: parsedVars, negative: true, level: level))
                     continue
                 }
-                guard let expected = parseExpected(tc[1]) else {
+                guard let expected = parseExpected(tcArr[1]) else {
                     throw HarnessError.badCase(sectionName)
                 }
                 cases.append(ConformanceCase(template: template, expected: expected, variables: parsedVars, negative: false, level: level))
@@ -76,21 +99,40 @@ public enum SuiteLoader {
         return cases
     }
 
-    static func parseExpected(_ raw: Any) -> [String]? {
-        if let s = raw as? String { return [s] }
-        if let a = raw as? [String] { return a }
+    static func parseExpected(_ raw: JSONValue) -> [String]? {
+        if let s = raw.stringValue { return [s] }
+        if let a = raw.arrayValue {
+            let strings = a.compactMap { $0.stringValue }
+            guard strings.count == a.count else { return nil }
+            return strings
+        }
         return nil
     }
 
-    static func parseVariables(_ raw: [String: Any]) -> [String: Variable] {
+    static func parseVariables(_ raw: [(String, JSONValue)]) -> [String: Variable] {
         var out: [String: Variable] = [:]
         for (k, v) in raw {
-            if let s = v as? String {
+            if let s = v.stringValue {
                 out[k] = .string(s)
-            } else if let a = v as? [String] {
-                out[k] = .list(a)
-            } else if let o = v as? [String: String] {
-                out[k] = .assoc(o)
+            } else if let a = v.arrayValue {
+                let strings = a.compactMap { $0.stringValue }
+                if strings.count == a.count {
+                    out[k] = .list(strings)
+                }
+            } else if let o = v.objectValue {
+                let pairs = o.compactMap { key, val -> (String, String)? in
+                    val.stringValue.map { (key, $0) }
+                }
+                out[k] = .assoc(pairs)
+            } else if let n = v.numberValue {
+                // Use a representation that matches the suite's expected
+                // output: no trailing zeros, no scientific notation for
+                // these magnitudes.
+                if n == n.rounded() && abs(n) < 1e15 {
+                    out[k] = .string(String(Int(n)))
+                } else {
+                    out[k] = .string(String(n))
+                }
             }
         }
         return out

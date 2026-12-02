@@ -69,7 +69,7 @@ extension Value {
         switch v {
         case .string(let s): return .string(s)
         case .list(let a): return .list(a)
-        case .assoc(let o): return .assoc(o.map { AssocEntry(name: $0.key, value: $0.value) })
+        case .assoc(let o): return .assoc(o.map { AssocEntry(name: $0.0, value: $0.1) })
         }
     }
 }
