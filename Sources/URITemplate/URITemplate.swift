@@ -1,5 +1,16 @@
 import Foundation
 
+/// One encoded value that will be joined by an operator.
+struct Piece {
+    let name: String
+    let encoded: String
+    let isEmpty: Bool
+    /// When true, the output for this piece is `name=value` (or `name` if
+    /// empty) even for operators that normally omit the name. Used for
+    /// associative-array explode.
+    let includeName: Bool
+}
+
 /// A parsed URI Template (RFC 6570).
 ///
 /// Create one from a template string; it is parsed immediately and throws
@@ -17,9 +28,7 @@ public struct URITemplate {
 
     /// Expands the template with the given values.
     ///
-    /// M3: levels 1 and 2 (simple string, reserved `+`, fragment `#`).
-    /// Level 3+ features (multiple values, named operators, prefix, explode)
-    /// throw `ExpansionError`.
+    /// M4: levels 1-4 (all operators, multiple values, prefix, explode).
     public func expand(with values: [String: Value]) throws -> String {
         var out = ""
         for part in parsed.parts {
@@ -33,39 +42,155 @@ public struct URITemplate {
         return out
     }
 
+    // MARK: - Expansion
+
     private func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
-        // M3: levels 1 and 2 only. Only the no-operator, `+`, and `#`
-        // operators are supported; the named operators are level 3.
+        // Determine the encoding mode for this operator.
+        let keepReserved: Bool
+        let keepTriplets: Bool
         switch e.op {
-        case nil, .plus, .hash:
-            break
-        case .dot, .slash, .semicolon, .question, .ampersand:
-            throw ExpansionError.unsupportedOperator
+        case nil, .dot, .slash, .semicolon, .question, .ampersand:
+            keepReserved = false
+            keepTriplets = false
+        case .plus, .hash:
+            keepReserved = true
+            keepTriplets = true
         }
-        // Levels 1-2: a single value, no prefix, no explode.
-        guard e.varspecs.count == 1 else {
-            throw ExpansionError.multipleValues
+
+        // A "piece" is one encoded value that will be joined.
+        // For operators that need the name (;, ?, &), we track it.
+
+        var pieces: [Piece] = []
+
+        for vs in e.varspecs {
+            let value = values[vs.name] ?? .undefined
+            if value.isUndefined { continue }
+
+            // Apply prefix to the raw string before encoding.
+            // Prefix only applies to string values.
+            if let prefix = vs.prefix {
+                guard let s = value.stringValue else {
+                    throw ExpansionError.prefixOnComposite(vs.name)
+                }
+                let truncated = String(s.prefix(prefix))
+                let encoded = percentEncode(truncated, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                pieces.append(Piece(name: vs.name, encoded: encoded, isEmpty: truncated.isEmpty, includeName: false))
+                continue
+            }
+
+            switch value {
+            case .string(let s):
+                let encoded = percentEncode(s, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                pieces.append(Piece(name: vs.name, encoded: encoded, isEmpty: s.isEmpty, includeName: false))
+
+            case .list(let items):
+                if vs.explode {
+                    for item in items {
+                        let encoded = percentEncode(item, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                        pieces.append(Piece(name: vs.name, encoded: encoded, isEmpty: item.isEmpty, includeName: false))
+                    }
+                } else {
+                    let joined = items.map {
+                        percentEncode($0, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                    }.joined(separator: ",")
+                    pieces.append(Piece(name: vs.name, encoded: joined, isEmpty: false, includeName: false))
+                }
+
+            case .assoc(let entries):
+                if vs.explode {
+                    for entry in entries {
+                        let encName = percentEncode(entry.name, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                        let encVal = percentEncode(entry.value, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                        pieces.append(Piece(name: encName, encoded: encVal, isEmpty: entry.value.isEmpty, includeName: true))
+                    }
+                } else {
+                    // name,value,name,value,... comma-joined
+                    let parts: [String] = entries.flatMap { entry in
+                        [
+                            percentEncode(entry.name, keepReserved: keepReserved, keepTriplets: keepTriplets),
+                            percentEncode(entry.value, keepReserved: keepReserved, keepTriplets: keepTriplets)
+                        ]
+                    }
+                    let joined = parts.joined(separator: ",")
+                    pieces.append(Piece(name: vs.name, encoded: joined, isEmpty: false, includeName: false))
+                }
+
+            case .undefined:
+                break
+            }
         }
-        let varspec = e.varspecs[0]
-        guard varspec.prefix == nil, !varspec.explode else {
-            throw ExpansionError.unsupportedModifier
+
+        // Now join the pieces based on the operator.
+        return joinPieces(pieces, op: e.op)
+    }
+
+    private func joinPieces(_ pieces: [Piece], op: Operator?) -> String {
+        guard !pieces.isEmpty else { return "" }
+
+        // Helper: render one piece, optionally including its name.
+        func render(_ p: Piece, includeName: Bool) -> String {
+            if includeName {
+                return p.isEmpty ? p.name : "\(p.name)=\(p.encoded)"
+            }
+            return p.encoded
         }
-        let value = values[varspec.name] ?? .undefined
-        if value.isUndefined {
-            return ""
-        }
-        guard let s = value.stringValue else {
-            throw ExpansionError.compositeValue
-        }
-        switch e.op {
-        case nil:
-            return percentEncode(s, keepReserved: false, keepTriplets: false)
-        case .plus:
-            return percentEncode(s, keepReserved: true, keepTriplets: true)
+
+        switch op {
+        case nil, .plus:
+            // Comma-separated.
+            return pieces.map { render($0, includeName: $0.includeName) }.joined(separator: ",")
+
         case .hash:
-            return "#" + percentEncode(s, keepReserved: true, keepTriplets: true)
-        default:
-            throw ExpansionError.unsupportedOperator
+            // # + comma-separated.
+            return "#" + pieces.map { render($0, includeName: $0.includeName) }.joined(separator: ",")
+
+        case .dot:
+            // . + dot-separated.
+            return "." + pieces.map { render($0, includeName: $0.includeName) }.joined(separator: ".")
+
+        case .slash:
+            // / + slash-separated.
+            return "/" + pieces.map { render($0, includeName: $0.includeName) }.joined(separator: "/")
+
+        case .semicolon:
+            // ;name=value;name=value;...
+            // For empty values, drop the = (just ;name).
+            var parts: [String] = []
+            for p in pieces {
+                if p.isEmpty {
+                    parts.append(";\(p.name)")
+                } else {
+                    parts.append(";\(p.name)=\(p.encoded)")
+                }
+            }
+            return parts.joined(separator: "")
+
+        case .question:
+            // ?name=value&name=value&...
+            // For empty values, keep the = (just ?name= / &name=).
+            var parts: [String] = []
+            for (i, p) in pieces.enumerated() {
+                let prefix = i == 0 ? "?" : "&"
+                if p.isEmpty {
+                    parts.append("\(prefix)\(p.name)=")
+                } else {
+                    parts.append("\(prefix)\(p.name)=\(p.encoded)")
+                }
+            }
+            return parts.joined(separator: "")
+
+        case .ampersand:
+            // &name=value&name=value&...
+            // For empty values, keep the = (just &name=).
+            var parts: [String] = []
+            for p in pieces {
+                if p.isEmpty {
+                    parts.append("&\(p.name)=")
+                } else {
+                    parts.append("&\(p.name)=\(p.encoded)")
+                }
+            }
+            return parts.joined(separator: "")
         }
     }
 }
@@ -74,19 +199,11 @@ public struct URITemplate {
 public enum ExpansionError: Error, Equatable, CustomStringConvertible {
     case prefixOnComposite(String)
     case prefixOnUndefined(String)
-    case unsupportedOperator
-    case multipleValues
-    case unsupportedModifier
-    case compositeValue
 
     public var description: String {
         switch self {
         case .prefixOnComposite(let n): return "prefix modifier on composite value for \"\(n)\""
         case .prefixOnUndefined(let n): return "prefix modifier on undefined value for \"\(n)\""
-        case .unsupportedOperator: return "operator not supported at levels 1-2"
-        case .multipleValues: return "multiple values not supported at levels 1-2"
-        case .unsupportedModifier: return "prefix or explode modifier not supported at levels 1-2"
-        case .compositeValue: return "composite value not supported at levels 1-2"
         }
     }
 }
