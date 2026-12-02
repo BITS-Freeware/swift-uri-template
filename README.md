@@ -11,11 +11,11 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Zyniker13/Geist7.git", from: "0.1.0")
+    .package(url: "https://github.com/BITS-Freeware/swift-uri-template.git", from: "0.1.0")
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [
-        .product(name: "URITemplate", package: "Geist7")
+        .product(name: "URITemplate", package: "swift-uri-template")
     ])
 ]
 ```

@@ -11,7 +11,7 @@
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware (the project is done and tagged v0.1.0).
+- Nothing. The repository moved to BITS-Freeware on 2026-12-02.
 
 ## Notes
 
