@@ -1,10 +1,10 @@
 # Status
 
-- **Current milestone:** M7 (Foundation helpers and performance) — done, CI green.
+- **Current milestone:** M8 (Documentation and 0.1.0) — in progress.
 - **Last done:** M7: `URL`/`URLComponents` helpers (`expandURL`,
   `expandComponents`), `Value.values(from:)` for `Encodable` (JSONEncoder +
   ordered JSON parse, so assoc order is kept) and `expand(with: [String:
-  String])`. `OrderedJSONParser` moved from the test target to the main
+  String])`. `OrderedJSONParser` moved from the test target into the main
   target. Benchmark target `URITemplateBenchmark` (100k expansions of a
   level 4 template); 100k in 643 ms (~6.4 µs/expansion, debug build) recorded
   in docs/PERF.md; quick mode (1,000 iters) runs in scripts/check.sh. 71
