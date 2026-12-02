@@ -49,6 +49,18 @@ public enum Value: Equatable {
         if case .string(let s) = self { return s }
         return nil
     }
+
+    /// The list of string values, if this is a list value.
+    public var listValue: [String]? {
+        if case .list(let a) = self { return a }
+        return nil
+    }
+
+    /// The associative entries, if this is an associative-array value.
+    public var assocValue: [AssocEntry]? {
+        if case .assoc(let a) = self { return a }
+        return nil
+    }
 }
 
 // MARK: - Literal conformances
