@@ -12,6 +12,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "URITemplate"),
+        .executableTarget(
+            name: "URITemplateBenchmark",
+            dependencies: ["URITemplate"]
+        ),
         .testTarget(
             name: "URITemplateTests",
             dependencies: ["URITemplate"],

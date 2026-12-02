@@ -1,4 +1,5 @@
 import Foundation
+import URITemplate
 
 /// One variable value in a conformance suite: a string, a list of strings,
 /// or an associative array of strings (pair order kept).
