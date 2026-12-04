@@ -197,8 +197,10 @@ struct OrderedJSONParser {
 
     private mutating func parseHex4() throws -> UInt32 {
         guard pos + 4 <= chars.count else { throw JSONError.badString }
-        let hex = String(chars[pos..<pos + 4])
-        guard let code = UInt32(hex, radix: 16) else { throw JSONError.badString }
+        let hex = chars[pos..<pos + 4]
+        // `UInt32(_:radix:)` alone would also accept a sign (`\u+041`).
+        guard hex.allSatisfy({ $0.isHexDigit && $0.isASCII }),
+              let code = UInt32(String(hex), radix: 16) else { throw JSONError.badString }
         pos += 4
         return code
     }

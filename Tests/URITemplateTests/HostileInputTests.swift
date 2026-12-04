@@ -101,6 +101,10 @@ final class HostileInputTests: XCTestCase {
             var parser = OrderedJSONParser(text)
             XCTAssertThrowsError(try parser.parse(), text)
         }
+        for text in ["\"\\u+041\"", "\"\\u-041\"", "\"\\ud800\\u+c00\""] {
+            var parser = OrderedJSONParser(text)
+            XCTAssertThrowsError(try parser.parse(), text)
+        }
         var ok = OrderedJSONParser("\"\\ud83d\\ude00\"")
         XCTAssertEqual(try ok.parse().stringValue, "\u{1F600}")
     }
