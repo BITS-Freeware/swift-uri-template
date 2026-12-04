@@ -10,7 +10,7 @@ enum Variable {
     /// expected results depend on that order).
     case assoc([(String, String)])
 
-var stringValue: String? {
+    var stringValue: String? {
         switch self {
         case .string(let s): return s
         case .list, .assoc: return nil
@@ -19,7 +19,7 @@ var stringValue: String? {
 }
 
 extension Variable: Equatable {
-static func == (lhs: Variable, rhs: Variable) -> Bool {
+    static func == (lhs: Variable, rhs: Variable) -> Bool {
         switch (lhs, rhs) {
         case (.string(let a), .string(let b)): return a == b
         case (.list(let a), .list(let b)): return a == b
@@ -37,26 +37,26 @@ static func == (lhs: Variable, rhs: Variable) -> Bool {
 /// variables it expands with. Negative cases (`expected` is `false` in the
 /// suite) must fail to parse or expand.
 struct ConformanceCase: Equatable {
-let template: String
-let expected: [String]
-let variables: [String: Variable]
-let negative: Bool
+    let template: String
+    let expected: [String]
+    let variables: [String: Variable]
+    let negative: Bool
     /// The RFC 6570 level (1-4) the case belongs to, if the suite section
     /// declares one. `nil` when the section has no `level` field.
-let level: Int?
+    let level: Int?
 }
 
 /// Loads the vendored uritemplate-test suite files.
 enum SuiteLoader {
     /// The four suite files and their case counts (checked by the harness).
-static let suites: [(name: String, caseCount: Int)] = [
+    static let suites: [(name: String, caseCount: Int)] = [
         ("spec-examples.json", 64),
         ("spec-examples-by-section.json", 117),
         ("extended-tests.json", 53),
         ("negative-tests.json", 36),
     ]
 
-static func load(_ name: String) throws -> [ConformanceCase] {
+    static func load(_ name: String) throws -> [ConformanceCase] {
         guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "uritemplate-test")
             ?? Bundle.module.url(forResource: name, withExtension: nil) else {
             throw HarnessError.suiteNotFound(name)
@@ -145,7 +145,7 @@ enum HarnessError: Error, CustomStringConvertible {
     case badSuite(String)
     case badCase(String)
 
-var description: String {
+    var description: String {
         switch self {
         case .suiteNotFound(let n): return "suite file not found: \(n)"
         case .badSuite(let n): return "suite file has unexpected shape: \(n)"
