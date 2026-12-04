@@ -110,4 +110,28 @@ final class ExpansionTests: XCTestCase {
                     failures.prefix(10).joined(separator: "\n"))
         }
     }
+
+    /// spec-examples-by-section.json declares no levels, so the level-based
+    /// tests above skip it; assert every one of its cases here.
+    func testSpecExamplesBySection() throws {
+        var failures: [String] = []
+        var count = 0
+        let cases = try SuiteLoader.load("spec-examples-by-section.json")
+        for (i, c) in cases.enumerated() where !c.negative {
+            count += 1
+            do {
+                let t = try URITemplate(c.template)
+                let result = try t.expand(with: c.variables.mapValues { Value.from($0) })
+                if !c.expected.contains(result) {
+                    failures.append("#\(i): \(c.template): got \(result), want \(c.expected)")
+                }
+            } catch {
+                failures.append("#\(i): \(c.template): threw \(error)")
+            }
+        }
+        XCTAssertEqual(count, 117, "expected 117 by-section cases")
+        if !failures.isEmpty {
+            XCTFail("\(failures.count) by-section cases failed:\n" + failures.prefix(20).joined(separator: "\n"))
+        }
+    }
 }

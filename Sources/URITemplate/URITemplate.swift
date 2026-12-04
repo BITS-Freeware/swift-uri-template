@@ -16,7 +16,7 @@ struct Piece {
 /// Create one from a template string; it is parsed immediately and throws
 /// `TemplateError` (with a character position) if the template is not valid.
 /// Expansion is then done with a name-to-`Value` dictionary.
-public struct URITemplate {
+public struct URITemplate: Sendable {
     public let parsed: ParsedTemplate
     public let template: String
 
@@ -44,7 +44,7 @@ public struct URITemplate {
 
     // MARK: - Expansion
 
-    private func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
+    func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
         // Determine the encoding mode for this operator.
         let keepReserved: Bool
         let keepTriplets: Bool
@@ -72,7 +72,7 @@ public struct URITemplate {
                 guard let s = value.stringValue else {
                     throw ExpansionError.prefixOnComposite(vs.name)
                 }
-                let truncated = String(s.prefix(prefix))
+                let truncated = prefixOfScalars(s, prefix)
                 let encoded = percentEncode(truncated, keepReserved: keepReserved, keepTriplets: keepTriplets)
                 pieces.append(Piece(name: vs.name, encoded: encoded, isEmpty: truncated.isEmpty, includeName: false))
                 continue
@@ -200,13 +200,17 @@ public struct URITemplate {
     /// Throws `MatchError.ambiguousTemplate` if the template's expressions
     /// cannot be separated unambiguously (see `docs/MATCHING.md`).
     public func match(_ uri: String) throws -> [String: Value]? {
-        try MatchEngine(template: self, uri: uri).run()
+        var engine = MatchEngine(template: self, uri: uri)
+        return try engine.run()
     }
 }
 
 /// An expansion error.
-public enum ExpansionError: Error, Equatable, CustomStringConvertible {
+public enum ExpansionError: Error, Equatable, Sendable, CustomStringConvertible {
     case prefixOnComposite(String)
+    /// Never thrown: an undefined variable is skipped, as RFC 6570 requires,
+    /// even with a prefix modifier. Kept so existing `switch` statements keep
+    /// compiling.
     case prefixOnUndefined(String)
 
     public var description: String {
@@ -218,7 +222,7 @@ public enum ExpansionError: Error, Equatable, CustomStringConvertible {
 }
 
 /// A matching error.
-public enum MatchError: Error, Equatable, CustomStringConvertible {
+public enum MatchError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The template's expressions cannot be separated unambiguously: an
     /// expression is immediately followed by another expression (or the end
     /// of the template) with no literal text between them, and neither the

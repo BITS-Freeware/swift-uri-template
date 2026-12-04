@@ -2,6 +2,47 @@
 
 All notable changes to this project are recorded here.
 
+## Unreleased
+
+### Fixed
+
+- `match` only accepts text an expression could have produced and backtracks
+  over repeated literals, so every binding re-expands to the matched URI.
+  `{+a}/{b}` on `x/y/z` now gives `a = "x/y"`, `b = "z"`; `{a}` and `{a*}`
+  no longer match text containing a raw `/`. Behavior change: URIs that
+  matched with non-round-tripping bindings now return `nil`.
+- `match` now verifies every candidate by re-expanding it, so the round-trip
+  guarantee holds (up to percent-encoding hex case). It no longer accepts
+  wrong names in `;`/`?`/`&` expressions, values longer than a prefix
+  modifier, invalid UTF-8, `{.a}`/`{/a}` text it would split wrongly, or
+  undecoded exploded assoc values; `{+a}` keeps triplets such as `%2F` that
+  decoding would not reproduce; `{a,b}` no longer binds empty strings.
+- `match` work is linear in the URI length (lookup tables plus a work
+  budget); `{+a}/{+b}/{+c}!` on 100,000 slashes went from minutes to
+  milliseconds.
+- Multi-varspec expressions with fewer values than varspecs (`{?x,y}` on
+  `?x=1`) bind the missing variables as undefined instead of throwing
+  `ambiguousTemplate`. Templates with inseparable adjacent expressions
+  throw `ambiguousTemplate` before looking at the URI (previously some
+  returned `nil` when an earlier literal did not match).
+- The internal JSON reader rejects `\u` escapes with a sign (`\u+041`).
+- The prefix modifier counts Unicode code points, not grapheme clusters.
+- Percent-encoding uses a lookup table instead of per-byte `String(format:)`.
+- The internal JSON reader (used by `Value.values(from:)`) limits nesting to
+  256 levels and rejects lone surrogate escapes instead of trapping.
+  `Value.values(from:)` throws the new `ValueError.nestingTooDeep` (a new
+  case: exhaustive `switch` statements over `ValueError` need updating).
+- `ExpansionError.prefixOnUndefined` is documented as never thrown.
+- README states the Swift 5.10 minimum.
+
+### Changed
+
+- Public API types are now `Sendable`.
+- `JSONValue`, `JSONError` and `OrderedJSONParser` are no longer public (they
+  were test-support types that collided with other libraries' names). No
+  library API used them. Source-incompatible only for callers that imported
+  them.
+
 ## 0.1.0 — 2026-12-02
 
 First release. A dependency-free Swift library for URI Templates (RFC 6570,

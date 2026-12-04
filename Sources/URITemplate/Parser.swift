@@ -4,8 +4,8 @@ import Foundation
 
 /// A parsed URI Template (RFC 6570). The parser is purely syntactic: it
 /// follows the section 2 ABNF and does not look at variable values.
-public struct ParsedTemplate {
-    public enum Part {
+public struct ParsedTemplate: Sendable {
+    public enum Part: Sendable {
         case literal(String)
         case expression(Expression)
     }
@@ -22,7 +22,7 @@ public struct ParsedTemplate {
 }
 
 /// One `{ ... }` expression.
-public struct Expression {
+public struct Expression: Sendable {
     public let op: Operator?
     public let varspecs: [VarSpec]
     /// Character offset of the opening brace in the template.
@@ -30,7 +30,7 @@ public struct Expression {
 }
 
 /// The expression operator. `nil` (no operator) is simple string expansion.
-public enum Operator: Character, Equatable {
+public enum Operator: Character, Equatable, Sendable {
     case plus = "+"      // +
     case hash = "#"      // #
     case dot = "."       // .
@@ -54,7 +54,7 @@ public enum Operator: Character, Equatable {
 }
 
 /// One variable specifier: a name plus at most one modifier.
-public struct VarSpec {
+public struct VarSpec: Sendable {
     public let name: String
     /// Prefix length (1...9999), if the `:N` modifier is present.
     public let prefix: Int?
@@ -68,8 +68,8 @@ public struct VarSpec {
 
 /// A parse error. `position` is the 0-based character offset in the template
 /// where the problem was found.
-public struct TemplateError: Error, Equatable, CustomStringConvertible {
-    public enum Kind: Equatable {
+public struct TemplateError: Error, Equatable, Sendable, CustomStringConvertible {
+    public enum Kind: Equatable, Sendable {
         case unterminatedExpression
         case unmatchedClosingBrace
         case reservedOperator
