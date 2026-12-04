@@ -125,8 +125,7 @@ final class HostileInputTests: XCTestCase {
 
     func testDeepEncodableThrowsValueError() {
         XCTAssertThrowsError(try Value.values(from: Wrapper(k: Nest(depth: 400)))) { error in
-            // Either our limit or JSONEncoder's own; both are thrown errors.
-            if let e = error as? ValueError { XCTAssertEqual(e, .nestingTooDeep) }
+            XCTAssertEqual(error as? ValueError, .nestingTooDeep, "\(error)")
         }
     }
 
