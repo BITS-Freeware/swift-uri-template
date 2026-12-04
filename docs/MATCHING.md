@@ -30,6 +30,18 @@ The engine walks the template's parts left to right, consuming the URI:
 A single expression at the end of the template is always matchable: it simply
 consumes the rest of the URI.
 
+## Round-trip guarantee and backtracking
+
+The text an expression consumes must be text that expanding that expression
+could produce: unreserved characters, `%XX` triplets, the operator's own
+punctuation, and (for `+` and `#`) reserved characters. So `{a}` never binds
+`x/y` (a raw `/` is not simple-expansion output) and `{a*}` on `x/y` is a
+non-match. When a literal after an expression occurs more than once, the
+engine tries each occurrence in turn: `{+a}/{b}` on `x/y/z` gives
+`a = "x/y"`, `b = "z"`. The search is iterative, remembers failed states, and
+gives up after a fixed step budget, in which case the URI is reported as not
+matching.
+
 ## Which templates match
 
 A template is matchable when every expression is separated from the next by

@@ -8,7 +8,7 @@ import Foundation
 /// JSON file (the reference implementations preserve insertion order), so
 /// the harness parses the suite files with this small ordered parser
 /// instead.
-public enum JSONValue {
+enum JSONValue {
     /// An object with its keys in file order.
     case object([(String, JSONValue)])
     case array([JSONValue])
@@ -17,22 +17,22 @@ public enum JSONValue {
     case bool(Bool)
     case null
 
-    public var stringValue: String? {
+    var stringValue: String? {
         if case .string(let s) = self { return s }
         return nil
     }
 
-    public var arrayValue: [JSONValue]? {
+    var arrayValue: [JSONValue]? {
         if case .array(let a) = self { return a }
         return nil
     }
 
-    public var objectValue: [(String, JSONValue)]? {
+    var objectValue: [(String, JSONValue)]? {
         if case .object(let o) = self { return o }
         return nil
     }
 
-    public var numberValue: Double? {
+    var numberValue: Double? {
         if case .number(let n) = self { return n }
         return nil
     }
@@ -41,7 +41,8 @@ public enum JSONValue {
 /// Minimal recursive-descent JSON parser that keeps object key order.
 /// Handles exactly the JSON grammar (objects, arrays, strings with escapes,
 /// numbers, booleans, null). Throws `JSONError` on malformed input.
-public enum JSONError: Error, Equatable {
+enum JSONError: Error, Equatable {
+    case tooDeep
     case unexpectedEOF
     case unexpectedCharacter(Character)
     case badString
@@ -49,15 +50,19 @@ public enum JSONError: Error, Equatable {
     case trailingData
 }
 
-public struct OrderedJSONParser {
+struct OrderedJSONParser {
     private let chars: [Character]
     private var pos = 0
+    private var depth = 0
 
-    public init(_ s: String) {
+    /// The deepest array/object nesting accepted before `JSONError.tooDeep`.
+    static let maxDepth = 256
+
+    init(_ s: String) {
         chars = Array(s)
     }
 
-    public mutating func parse() throws -> JSONValue {
+    mutating func parse() throws -> JSONValue {
         let v = try parseValue()
         skipWS()
         guard pos == chars.count else { throw JSONError.trailingData }
@@ -69,6 +74,9 @@ public struct OrderedJSONParser {
     }
 
     private mutating func parseValue() throws -> JSONValue {
+        depth += 1
+        defer { depth -= 1 }
+        guard depth <= Self.maxDepth else { throw JSONError.tooDeep }
         skipWS()
         guard pos < chars.count else { throw JSONError.unexpectedEOF }
         switch chars[pos] {
@@ -97,7 +105,8 @@ public struct OrderedJSONParser {
             }
             let key = try parseString()
             skipWS()
-            guard pos < chars.count, chars[pos] == ":" else {
+            guard pos < chars.count else { throw JSONError.unexpectedEOF }
+            guard chars[pos] == ":" else {
                 throw JSONError.unexpectedCharacter(chars[pos])
             }
             pos += 1
@@ -164,13 +173,19 @@ public struct OrderedJSONParser {
                 case "r": out.append("\r")
                 case "t": out.append("\t")
                 case "u":
-                    guard pos + 4 <= chars.count else { throw JSONError.badString }
-                    let hex = String(chars[pos..<pos+4])
-                    guard let code = UInt32(hex, radix: 16) else {
-                        throw JSONError.badString
+                    var code = try parseHex4()
+                    if (0xD800...0xDBFF).contains(code) {
+                        // A high surrogate must be followed by \uDC00-\uDFFF.
+                        guard pos + 1 < chars.count, chars[pos] == "\\", chars[pos + 1] == "u" else {
+                            throw JSONError.badString
+                        }
+                        pos += 2
+                        let low = try parseHex4()
+                        guard (0xDC00...0xDFFF).contains(low) else { throw JSONError.badString }
+                        code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
                     }
-                    pos += 4
-                    out.unicodeScalars.append(UnicodeScalar(code)!)
+                    guard let scalar = UnicodeScalar(code) else { throw JSONError.badString }
+                    out.unicodeScalars.append(scalar)
                 default: throw JSONError.badString
                 }
             } else {
@@ -178,6 +193,14 @@ public struct OrderedJSONParser {
             }
         }
         return out
+    }
+
+    private mutating func parseHex4() throws -> UInt32 {
+        guard pos + 4 <= chars.count else { throw JSONError.badString }
+        let hex = String(chars[pos..<pos + 4])
+        guard let code = UInt32(hex, radix: 16) else { throw JSONError.badString }
+        pos += 4
+        return code
     }
 
     private mutating func parseNumber() throws -> JSONValue {

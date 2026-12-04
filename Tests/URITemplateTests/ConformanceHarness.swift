@@ -1,16 +1,16 @@
 import Foundation
-import URITemplate
+@testable import URITemplate
 
 /// One variable value in a conformance suite: a string, a list of strings,
 /// or an associative array of strings (pair order kept).
-public enum Variable {
+enum Variable {
     case string(String)
     case list([String])
     /// An associative array of strings; pairs in file order (the suite's
     /// expected results depend on that order).
     case assoc([(String, String)])
 
-    public var stringValue: String? {
+var stringValue: String? {
         switch self {
         case .string(let s): return s
         case .list, .assoc: return nil
@@ -19,7 +19,7 @@ public enum Variable {
 }
 
 extension Variable: Equatable {
-    public static func == (lhs: Variable, rhs: Variable) -> Bool {
+static func == (lhs: Variable, rhs: Variable) -> Bool {
         switch (lhs, rhs) {
         case (.string(let a), .string(let b)): return a == b
         case (.list(let a), .list(let b)): return a == b
@@ -36,27 +36,27 @@ extension Variable: Equatable {
 /// list several, since associative arrays have no fixed order), and the
 /// variables it expands with. Negative cases (`expected` is `false` in the
 /// suite) must fail to parse or expand.
-public struct ConformanceCase: Equatable {
-    public let template: String
-    public let expected: [String]
-    public let variables: [String: Variable]
-    public let negative: Bool
+struct ConformanceCase: Equatable {
+let template: String
+let expected: [String]
+let variables: [String: Variable]
+let negative: Bool
     /// The RFC 6570 level (1-4) the case belongs to, if the suite section
     /// declares one. `nil` when the section has no `level` field.
-    public let level: Int?
+let level: Int?
 }
 
 /// Loads the vendored uritemplate-test suite files.
-public enum SuiteLoader {
+enum SuiteLoader {
     /// The four suite files and their case counts (checked by the harness).
-    public static let suites: [(name: String, caseCount: Int)] = [
+static let suites: [(name: String, caseCount: Int)] = [
         ("spec-examples.json", 64),
         ("spec-examples-by-section.json", 117),
         ("extended-tests.json", 53),
         ("negative-tests.json", 36),
     ]
 
-    public static func load(_ name: String) throws -> [ConformanceCase] {
+static func load(_ name: String) throws -> [ConformanceCase] {
         guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "uritemplate-test")
             ?? Bundle.module.url(forResource: name, withExtension: nil) else {
             throw HarnessError.suiteNotFound(name)
@@ -140,12 +140,12 @@ public enum SuiteLoader {
     }
 }
 
-public enum HarnessError: Error, CustomStringConvertible {
+enum HarnessError: Error, CustomStringConvertible {
     case suiteNotFound(String)
     case badSuite(String)
     case badCase(String)
 
-    public var description: String {
+var description: String {
         switch self {
         case .suiteNotFound(let n): return "suite file not found: \(n)"
         case .badSuite(let n): return "suite file has unexpected shape: \(n)"

@@ -1,13 +1,16 @@
 import Foundation
 
 /// An error building `Value`s from an `Encodable` value.
-public enum ValueError: Error, Equatable, CustomStringConvertible {
+public enum ValueError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The top-level encoded value was not a JSON object.
     case notAnObject
     /// A value could not be represented as a string, a list of strings, or
     /// an associative array of strings (for example a nested composite, a
     /// number inside a list, or `null`).
     case notRepresentable(String)
+    /// The encoded value nests objects or arrays deeper than the parser
+    /// accepts (256 levels).
+    case nestingTooDeep
 
     public var description: String {
         switch self {
@@ -15,6 +18,8 @@ public enum ValueError: Error, Equatable, CustomStringConvertible {
             return "the encoded value is not a JSON object"
         case .notRepresentable(let k):
             return "the value for key \"\(k)\" is not a string, a list of strings, or an associative array of strings"
+        case .nestingTooDeep:
+            return "the encoded value is nested too deeply"
         }
     }
 }
@@ -39,7 +44,12 @@ extension Value {
         let data = try JSONEncoder().encode(encodable)
         let text = String(decoding: data, as: UTF8.self)
         var parser = OrderedJSONParser(text)
-        let root = try parser.parse()
+        let root: JSONValue
+        do {
+            root = try parser.parse()
+        } catch JSONError.tooDeep {
+            throw ValueError.nestingTooDeep
+        }
         guard let entries = root.objectValue else {
             throw ValueError.notAnObject
         }
