@@ -44,7 +44,7 @@ public struct URITemplate: Sendable {
 
     // MARK: - Expansion
 
-    private func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
+    func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
         // Determine the encoding mode for this operator.
         let keepReserved: Bool
         let keepTriplets: Bool
@@ -200,7 +200,8 @@ public struct URITemplate: Sendable {
     /// Throws `MatchError.ambiguousTemplate` if the template's expressions
     /// cannot be separated unambiguously (see `docs/MATCHING.md`).
     public func match(_ uri: String) throws -> [String: Value]? {
-        try MatchEngine(template: self, uri: uri).run()
+        var engine = MatchEngine(template: self, uri: uri)
+        return try engine.run()
     }
 }
 

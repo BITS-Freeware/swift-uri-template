@@ -1,266 +1,230 @@
-import Foundation
+// Binding: turns the text an expression matched back into variable values.
+//
+// The text is split the way expansion joins it and decoded. The result is
+// then re-expanded and compared with the text (up to hex digit case), so a
+// binding is returned only when it reproduces exactly what was matched.
 
-// Binding: turns an expression's matched text back into variable values.
+/// One way of reading an expression's text.
+struct Reading {
+    let mode: DecodeMode
+    let alt: Bool
+}
+
+/// One variable recovered from an expression's text.
+struct BoundVar {
+    let name: String
+    let value: Value
+    /// True when the varspec had a prefix modifier (the value may be cut).
+    let fromPrefix: Bool
+}
+
 extension MatchEngine {
-    // MARK: - Binding values
-
-    /// Parses an expression's encoded output back into variable values.
-    func bind(_ expr: Expression, encoded: String, isEmpty: Bool, into values: inout [String: Value]) throws {
-        if isEmpty {
-            for vs in expr.varspecs { values[vs.name] = .undefined }
-            return
+    /// The variables `expr` binds when it expanded to `text`, or `nil` when
+    /// no reading of the text re-expands to it.
+    func bindExpression(_ expr: Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
+        if text.isEmpty {
+            return expr.varspecs.map { BoundVar(name: $0.name, value: .undefined, fromPrefix: $0.prefix != nil) }
         }
-
-        let keepReserved: Bool
-        switch expr.op {
-        case .plus, .hash: keepReserved = true
-        default: keepReserved = false
+        let target = normalizedHexCase(text)
+        // `+` and `#` keep triplets, so when the fully decoded value does not
+        // re-expand to the text, keep the triplets it would not reproduce.
+        let modes: [DecodeMode] = (expr.op == .plus || expr.op == .hash) ? [.full, .keepReproducible] : [.full]
+        // `alt` tries the second reading where one text has two: a plain
+        // list instead of an exploded assoc (`{+a*}` on `x=`), or a
+        // one-item list instead of a string (`{;a}` on `;a=`).
+        for mode in modes {
+            for alt in [false, true] {
+                guard let bound = interpret(expr, text, Reading(mode: mode, alt: alt)) else { continue }
+                var values: [String: Value] = [:]
+                var fromPrefix = Set<String>()
+                merge(bound, into: &values, fromPrefix: &fromPrefix)
+                guard let out = try? template.expandExpression(expr, values) else { continue }
+                if normalizedHexCase(out.utf8) == target { return bound }
+            }
         }
-
-        // Strip the operator prefix from the encoded output.
-        var body = encoded
-        switch expr.op {
-        case .hash:
-            if body.hasPrefix("#") { body.removeFirst() }
-        case .dot:
-            if body.hasPrefix(".") { body.removeFirst() }
-        case .slash:
-            if body.hasPrefix("/") { body.removeFirst() }
-        case .semicolon:
-            if body.hasPrefix(";") { body.removeFirst() }
-        case .question:
-            if body.hasPrefix("?") { body.removeFirst() }
-        case .ampersand:
-            if body.hasPrefix("&") { body.removeFirst() }
-        case nil, .plus:
-            break
-        }
-
-        // Split the body into pieces on the operator's separator.
-        let separator: String
-        switch expr.op {
-        case nil, .plus, .hash: separator = ","
-        case .dot: separator = "."
-        case .slash: separator = "/"
-        case .semicolon: separator = ";"
-        case .question, .ampersand: separator = "&"
-        }
-
-        let pieces = splitOn(separator, body)
-
-        // Distribute the pieces across the expression's varspecs.
-        try distribute(pieces: pieces, varspecs: expr.varspecs, op: expr.op, keepReserved: keepReserved, into: &values)
+        return nil
     }
 
-    /// Maps pieces back onto the varspecs, decoding each into a Value.
-    func distribute(pieces: [String], varspecs: [VarSpec], op: Operator?, keepReserved: Bool, into values: inout [String: Value]) throws {
-        if varspecs.count == 1 {
-            let vs = varspecs[0]
-            values[vs.name] = try decodeSingle(pieces, vs: vs, op: op, keepReserved: keepReserved)
-            return
-        }
-
-        // Multiple varspecs: one piece each (simple values only).
-        guard pieces.count == varspecs.count else {
-            throw MatchError.ambiguousTemplate(template.template)
-        }
-        for (piece, vs) in zip(pieces, varspecs) {
-            values[vs.name] = decodeNamed(piece, vs: vs, keepReserved: keepReserved)
+    /// Adds bound variables to `values`. A variable bound twice keeps a full
+    /// value over a prefix-cut one; re-expansion rejects any real conflict.
+    func merge(_ bound: [BoundVar], into values: inout [String: Value], fromPrefix: inout Set<String>) {
+        for b in bound {
+            let existing = values[b.name]
+            if existing == nil || existing == .undefined
+                || (fromPrefix.contains(b.name) && !b.fromPrefix && b.value != .undefined) {
+                values[b.name] = b.value
+                if b.fromPrefix { fromPrefix.insert(b.name) } else { fromPrefix.remove(b.name) }
+            }
         }
     }
 
-    // Decodes the pieces for a single varspec into one Value.
-    func decodeSingle(_ pieces: [String], vs: VarSpec, op: Operator?, keepReserved: Bool) throws -> Value {
-        // For named operators the pieces carry `name=value`; the value is
-        // what follows the `=` (or empty).
-        if op == .semicolon || op == .question || op == .ampersand {
-            // Each piece is `name=value`. For a list, every name is the
-            // varspec name; for an assoc, the names are the assoc keys.
-            let names = pieces.map { piece -> String in
-                if let eq = piece.firstIndex(of: "=") {
-                    return String(piece[piece.startIndex..<eq])
-                }
-                return ""
-            }
-            let allSameName = !names.isEmpty && names.allSatisfy { $0 == names[0] }
-            if vs.explode {
-                if allSameName {
-                    // A list (or a single string): one `name=value` piece per
-                    // item. A single piece is a plain string value.
-                    let valueParts = pieces.map { piece -> String in
-                        if let eq = piece.firstIndex(of: "=") {
-                            return String(piece[piece.index(after: eq)...])
-                        }
-                        return ""
-                    }
-                    if valueParts.count == 1 {
-                        return .string(percentDecode(valueParts[0]))
-                    }
-                    return .list(valueParts.map { percentDecode($0) })
-                }
-                // An assoc: the names are the assoc keys.
-                let entries = pieces.map { piece -> AssocEntry in
-                    if let eq = piece.firstIndex(of: "=") {
-                        return AssocEntry(name: String(piece[piece.startIndex..<eq]), value: String(piece[piece.index(after: eq)...]))
-                    }
-                    return AssocEntry(name: piece, value: "")
-                }
-                return .assoc(entries)
-            }
-            // Non-explode: the single piece holds comma-joined values.
-            let valueParts = pieces.map { piece -> String in
-                if let eq = piece.firstIndex(of: "=") {
-                    return String(piece[piece.index(after: eq)...])
-                }
-                return ""
-            }
-            let joined = valueParts.joined(separator: ",")
-            return decodeComposite(joined, vs: vs, keepReserved: keepReserved)
+    private func interpret(_ expr: Expression, _ text: ArraySlice<UInt8>, _ r: Reading) -> [BoundVar]? {
+        var body = text
+        if let first = expr.op?.rawValue.asciiValue, expr.op != .plus {
+            guard body.first == first else { return nil }
+            body = body.dropFirst()
         }
+        let sep: UInt8
+        switch expr.op {
+        case nil, .plus, .hash: sep = 0x2C       // ,
+        case .dot: sep = 0x2E                    // .
+        case .slash: sep = 0x2F                  // /
+        case .semicolon: sep = 0x3B              // ;
+        case .question, .ampersand: sep = 0x26   // &
+        }
+        let vss = expr.varspecs
+        // A single non-exploded value is never split on the separator: `.`
+        // is unreserved, so `{.a}` may legitimately contain it.
+        let pieces = (vss.count == 1 && !vss[0].explode) ? [body] : split(body, on: sep)
+        let named = expr.op == .semicolon || expr.op == .question || expr.op == .ampersand
+        return named ? assignNamed(pieces, vss, r) : assignPositional(pieces, vss, sep, r)
+    }
 
-        // Positional operators: the pieces are the individual items.
-        if pieces.count == 1 {
-            // For `.` and `/` the operator separator is not a comma, so a
-            // non-explode composite (list or assoc) arrives as a single
-            // comma-joined piece; split it back into items. For the
-            // comma-separated operators (default, `+`, `#`) a single piece
-            // is a plain string value.
-            if !vs.explode && (op == .dot || op == .slash) {
-                return decodeComposite(pieces[0], vs: vs, keepReserved: keepReserved)
+    // MARK: - Positional operators (default, +, #, ., /)
+
+    private func assignPositional(_ pieces: [ArraySlice<UInt8>], _ vss: [VarSpec], _ sep: UInt8,
+                                  _ r: Reading) -> [BoundVar]? {
+        var out: [BoundVar] = []
+        var k = 0
+        for (idx, vs) in vss.enumerated() {
+            guard k < pieces.count else {
+                out.append(BoundVar(name: vs.name, value: .undefined, fromPrefix: vs.prefix != nil))
+                continue
             }
-            return decodeValue(pieces[0], vs: vs, keepReserved: keepReserved)
+            let mine: [ArraySlice<UInt8>]
+            if idx == vss.count - 1 && pieces.count - k > 1 {
+                // The last varspec takes whatever is left.
+                mine = vs.explode ? Array(pieces[k...]) : [join(pieces[k...], sep)]
+                k = pieces.count
+            } else {
+                mine = [pieces[k]]
+                k += 1
+            }
+            guard let v = positionalValue(vs, mine, r) else { return nil }
+            out.append(BoundVar(name: vs.name, value: v, fromPrefix: vs.prefix != nil))
         }
-        // Multiple pieces: a list (or assoc) value.
-        let items = pieces.map { percentDecode($0) }
-        if vs.explode {
-            // Explode: assoc renders as `name=value` items, a list as bare
-            // items. Distinguish by the presence of `=`.
-            let hasEq = items.contains { $0.contains("=") }
-            if hasEq {
-                let entries = items.map { item -> AssocEntry in
-                    if let eq = item.firstIndex(of: "=") {
-                        return AssocEntry(name: String(item[item.startIndex..<eq]), value: String(item[item.index(after: eq)...]))
-                    }
-                    return AssocEntry(name: item, value: "")
-                }
-                return .assoc(entries)
-            }
-            return .list(items)
+        return out
+    }
+
+    private func positionalValue(_ vs: VarSpec, _ pieces: [ArraySlice<UInt8>], _ r: Reading) -> Value? {
+        if let prefix = vs.prefix {
+            guard pieces.count == 1, let s = decode(pieces[0], r.mode),
+                  s.unicodeScalars.count <= prefix else { return nil }
+            return .string(s)
         }
-        // Non-explode: a list of n items and an assoc of m entries both
-        // render as comma-joined items (n items, or 2m items). An odd count
-        // can only be a list; an even count is ambiguous, so we read it as
-        // an assoc (the common case) when it pairs cleanly, else a list.
-        if items.count.isMultiple(of: 2) && items.count > 2 {
-            let entries = stride(from: 0, to: items.count, by: 2).map { i -> AssocEntry in
-                AssocEntry(name: items[i], value: items[i + 1])
-            }
-            return .assoc(entries)
+        if !vs.explode { return composite(pieces[0], r) }
+        if !r.alt && pieces.contains(where: { $0.contains(0x3D) }) {
+            return assoc(pieces, r, emptyNeedsEquals: false)
+        }
+        guard let items = decodeAll(pieces, r) else { return nil }
+        return items.count == 1 ? .string(items[0]) : .list(items)
+    }
+
+    /// A non-exploded value: one item is a string, an even count above two
+    /// reads as an associative array, anything else as a list.
+    private func composite(_ text: ArraySlice<UInt8>, _ r: Reading) -> Value? {
+        guard let items = decodeAll(split(text, on: 0x2C), r) else { return nil }
+        if items.count == 1 { return r.alt ? .list(items) : .string(items[0]) }
+        if items.count > 2 && items.count.isMultiple(of: 2) {
+            return .assoc(stride(from: 0, to: items.count, by: 2).map {
+                AssocEntry(name: items[$0], value: items[$0 + 1])
+            })
         }
         return .list(items)
     }
 
-    // Decodes a `name=value` piece (named operators) into a string value.
-    func decodeNamed(_ piece: String, vs: VarSpec, keepReserved: Bool) -> Value {
-        let valuePart: String
-        if let eq = piece.firstIndex(of: "=") {
-            valuePart = String(piece[piece.index(after: eq)...])
-        } else {
-            valuePart = ""
-        }
-        return decodeValue(valuePart, vs: vs, keepReserved: keepReserved)
-    }
-
-    // Decodes an encoded string into a Value, honoring the prefix modifier.
-    func decodeValue(_ encoded: String, vs: VarSpec, keepReserved: Bool) -> Value {
-        let decoded = percentDecode(encoded)
-        if let prefix = vs.prefix {
-            return .string(prefixOfScalars(decoded, prefix))
-        }
-        return .string(decoded)
-    }
-
-    // Decodes a comma-joined composite (non-explode list or assoc) into a
-    // Value.
-    func decodeComposite(_ joined: String, vs: VarSpec, keepReserved: Bool) -> Value {
-        // Split on commas that are not part of a percent-encoded triplet.
-        let items = splitOnCommas(joined)
-        if items.count == 1 {
-            // A single item is a plain string value.
-            return .string(percentDecode(items[0]))
-        }
-        if items.count.isMultiple(of: 2) && items.count > 2 {
-            // Likely an assoc array: name,value,name,value,...
-            let entries = stride(from: 0, to: items.count, by: 2).map { i -> AssocEntry in
-                AssocEntry(name: percentDecode(items[i]), value: percentDecode(items[i + 1]))
+    /// Exploded associative-array pieces: `name=value`, or a bare name for
+    /// an empty value.
+    private func assoc(_ pieces: [ArraySlice<UInt8>], _ r: Reading, emptyNeedsEquals: Bool) -> Value? {
+        var entries: [AssocEntry] = []
+        for piece in pieces {
+            let (name, value) = splitName(piece)
+            guard let n = decode(name, r.mode) else { return nil }
+            guard let value = value else {
+                if emptyNeedsEquals { return nil }
+                entries.append(AssocEntry(name: n, value: ""))
+                continue
             }
-            return .assoc(entries)
+            guard let v = decode(value, r.mode) else { return nil }
+            entries.append(AssocEntry(name: n, value: v))
         }
-        return .list(items.map { percentDecode($0) })
+        return .assoc(entries)
     }
 
-    // Splits on commas, ignoring commas inside percent-encoded triplets.
-    func splitOnCommas(_ s: String) -> [String] {
-        splitOn(",", s)
-    }
+    // MARK: - Named operators (;, ?, &)
 
-    // Splits `s` on the separator character, treating percent-encoded
-    // triplets (`%XX`) as opaque so a separator inside a triplet does not
-    // split. Empty subsequences are kept.
-    func splitOn(_ sep: String, _ s: String) -> [String] {
-        let sepByte = sep.utf8.first!
-        let bytes = Array(s.utf8)
-        var out: [String] = []
-        var current = Data()
-        var i = 0
-        while i < bytes.count {
-            let b = bytes[i]
-            if b == sepByte {
-                out.append(String(decoding: current, as: UTF8.self))
-                current = Data()
-                i += 1
-            } else if b == 0x25, i + 2 < bytes.count, isHexDigit(bytes[i + 1]), isHexDigit(bytes[i + 2]) {
-                current.append(contentsOf: [bytes[i], bytes[i + 1], bytes[i + 2]])
-                i += 3
+    private func assignNamed(_ pieces: [ArraySlice<UInt8>], _ vss: [VarSpec], _ r: Reading) -> [BoundVar]? {
+        let names = pieces.map { splitName($0).name }
+        var out: [BoundVar] = []
+        var k = 0
+        for (idx, vs) in vss.enumerated() {
+            let own = Array(vs.name.utf8)
+            var mine: [ArraySlice<UInt8>] = []
+            if vs.explode {
+                while k < pieces.count && names[k].elementsEqual(own) { mine.append(pieces[k]); k += 1 }
+                if mine.isEmpty {
+                    // An exploded associative array: the pieces up to the
+                    // next one named after a later varspec.
+                    let later = vss[(idx + 1)...].map { Array($0.name.utf8) }
+                    while k < pieces.count && !later.contains(where: { names[k].elementsEqual($0) }) {
+                        mine.append(pieces[k])
+                        k += 1
+                    }
+                    if !mine.isEmpty {
+                        guard let v = assoc(mine, r, emptyNeedsEquals: false) else { return nil }
+                        out.append(BoundVar(name: vs.name, value: v, fromPrefix: false))
+                        continue
+                    }
+                }
+            } else if k < pieces.count && names[k].elementsEqual(own) {
+                mine = [pieces[k]]
+                k += 1
+            }
+            guard !mine.isEmpty else {
+                out.append(BoundVar(name: vs.name, value: .undefined, fromPrefix: vs.prefix != nil))
+                continue
+            }
+            // `;name` (no `=`) is the empty-value form.
+            let raw = mine.map { splitName($0).value ?? $0[$0.endIndex...] }
+            let value: Value
+            if vs.explode {
+                guard let items = decodeAll(raw, r) else { return nil }
+                value = items.count == 1 ? .string(items[0]) : .list(items)
+            } else if let prefix = vs.prefix {
+                guard let s = decode(raw[0], r.mode), s.unicodeScalars.count <= prefix else { return nil }
+                value = .string(s)
             } else {
-                current.append(b)
-                i += 1
+                guard let v = composite(raw[0], r) else { return nil }
+                value = v
             }
+            out.append(BoundVar(name: vs.name, value: value, fromPrefix: vs.prefix != nil))
         }
-        out.append(String(decoding: current, as: UTF8.self))
+        return k == pieces.count ? out : nil
+    }
+
+    // MARK: - Splitting and decoding
+
+    /// Splits on `sep`, keeping empty pieces.
+    func split(_ s: ArraySlice<UInt8>, on sep: UInt8) -> [ArraySlice<UInt8>] {
+        s.split(separator: sep, omittingEmptySubsequences: false)
+    }
+
+    func join(_ pieces: ArraySlice<ArraySlice<UInt8>>, _ sep: UInt8) -> ArraySlice<UInt8> {
+        ArraySlice(Array(pieces.joined(separator: [sep])))
+    }
+
+    /// `name=value` split at the first `=`; `value` is nil without one.
+    func splitName(_ piece: ArraySlice<UInt8>) -> (name: ArraySlice<UInt8>, value: ArraySlice<UInt8>?) {
+        guard let eq = piece.firstIndex(of: 0x3D) else { return (piece, nil) }
+        return (piece[piece.startIndex..<eq], piece[(eq + 1)...])
+    }
+
+    func decodeAll(_ pieces: [ArraySlice<UInt8>], _ r: Reading) -> [String]? {
+        var out: [String] = []
+        for p in pieces {
+            guard let s = decode(p, r.mode) else { return nil }
+            out.append(s)
+        }
         return out
-    }
-}
-
-// MARK: - Percent-decoding
-
-/// Reverses percent-encoding: `%XX` (hex) becomes the byte, everything else
-/// is kept as-is.
-func percentDecode(_ s: String) -> String {
-    let bytes = Array(s.utf8)
-    var out = Data()
-    var i = 0
-    while i < bytes.count {
-        let b = bytes[i]
-        if b == 0x25, i + 2 < bytes.count, isHexDigit(bytes[i + 1]), isHexDigit(bytes[i + 2]) {
-            let hi = hexValue(bytes[i + 1])!
-            let lo = hexValue(bytes[i + 2])!
-            out.append(hi * 16 + lo)
-            i += 3
-            continue
-        }
-        out.append(b)
-        i += 1
-    }
-    return String(decoding: out, as: UTF8.self)
-}
-
-/// The numeric value of an ASCII hex digit, or `nil` if not a hex digit.
-func hexValue(_ b: UInt8) -> UInt8? {
-    switch b {
-    case 0x30...0x39: return b - 0x30   // '0'...'9'
-    case 0x41...0x46: return b - 0x41 + 10 // 'A'...'F'
-    case 0x61...0x66: return b - 0x61 + 10 // 'a'...'f'
-    default: return nil
     }
 }
