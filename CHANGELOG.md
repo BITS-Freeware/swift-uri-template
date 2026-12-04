@@ -30,7 +30,8 @@ All notable changes to this project are recorded here.
 - Percent-encoding uses a lookup table instead of per-byte `String(format:)`.
 - The internal JSON reader (used by `Value.values(from:)`) limits nesting to
   256 levels and rejects lone surrogate escapes instead of trapping.
-  `Value.values(from:)` throws the new `ValueError.nestingTooDeep`.
+  `Value.values(from:)` throws the new `ValueError.nestingTooDeep` (a new
+  case: exhaustive `switch` statements over `ValueError` need updating).
 - `ExpansionError.prefixOnUndefined` is documented as never thrown.
 - README states the Swift 5.10 minimum.
 
