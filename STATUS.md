@@ -38,3 +38,4 @@
 - 2026-12-02: M7 Foundation helpers + benchmark: `expandURL`/`expandComponents`, `Value.values(from:)` (Encodable, ordered JSON), `expand(with: [String: String])`; OrderedJSONParser moved to main target; `URITemplateBenchmark` (100k level-4 expansions, 643 ms debug) + docs/PERF.md + quick mode in check.sh; 71 tests pass; decision 0005.
 - 2026-12-02: M8 docs + 0.1.0: README API guide (all examples verified against the real API), CHANGELOG.md, tag v0.1.0 pushed with CI green (run 46858097738). All milestones complete; "Move to BITS-Freeware" listed under Needs the Maintainer.
 - 2026-12-04: audit fixes: match round-trip + backtracking, code-point prefix, table-based percent-encoding, JSON helper made internal with depth limit, Sendable, 5.10 CI job, hostile-input tests; decision 0006.
+- 2026-12-04: verification pass: match verifies by re-expansion, linear work budget, by-section conformance asserted, property + fuzz tests; 95 tests pass; decision 0007.

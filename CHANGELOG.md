@@ -11,6 +11,21 @@ All notable changes to this project are recorded here.
   `{+a}/{b}` on `x/y/z` now gives `a = "x/y"`, `b = "z"`; `{a}` and `{a*}`
   no longer match text containing a raw `/`. Behavior change: URIs that
   matched with non-round-tripping bindings now return `nil`.
+- `match` now verifies every candidate by re-expanding it, so the round-trip
+  guarantee holds (up to percent-encoding hex case). It no longer accepts
+  wrong names in `;`/`?`/`&` expressions, values longer than a prefix
+  modifier, invalid UTF-8, `{.a}`/`{/a}` text it would split wrongly, or
+  undecoded exploded assoc values; `{+a}` keeps triplets such as `%2F` that
+  decoding would not reproduce; `{a,b}` no longer binds empty strings.
+- `match` work is linear in the URI length (lookup tables plus a work
+  budget); `{+a}/{+b}/{+c}!` on 100,000 slashes went from minutes to
+  milliseconds.
+- Multi-varspec expressions with fewer values than varspecs (`{?x,y}` on
+  `?x=1`) bind the missing variables as undefined instead of throwing
+  `ambiguousTemplate`. Templates with inseparable adjacent expressions
+  throw `ambiguousTemplate` before looking at the URI (previously some
+  returned `nil` when an earlier literal did not match).
+- The internal JSON reader rejects `\u` escapes with a sign (`\u+041`).
 - The prefix modifier counts Unicode code points, not grapheme clusters.
 - Percent-encoding uses a lookup table instead of per-byte `String(format:)`.
 - The internal JSON reader (used by `Value.values(from:)`) limits nesting to
