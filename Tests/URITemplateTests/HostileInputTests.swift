@@ -32,6 +32,8 @@ final class HostileInputTests: XCTestCase {
             ("{a}.{b}", ["x.y.z", "x.y", "."]),
             ("/{a}-{b}", ["/x-y-z", "/x-y"]),
             ("{+a}/{+b}/c", ["p/q/r/c", "/c", "a/c/c"]),
+            ("{v:1}", ["abc", "a", ""]),
+            ("/x/{v:2}/{w}", ["/x/abc/y", "/x/ab/y", "/x/%C3%A9%C3%A9/y"]),
         ]
         for (tpl, uris) in cases {
             let t = try URITemplate(tpl)
@@ -48,6 +50,18 @@ final class HostileInputTests: XCTestCase {
         let start = Date()
         XCTAssertNil(try t.match(uri))
         XCTAssertLessThan(Date().timeIntervalSince(start), 20)
+    }
+
+    /// Deterministic counterpart of the timing test: the hostile input is
+    /// rejected by the search itself, well inside the work budget, rather
+    /// than by running the budget out.
+    func testHostileInputStaysInsideWorkBudget() throws {
+        let t = try URITemplate("{+a}/{+b}/{+c}/{+d}/{+e}/{+f}/z")
+        let uri = String(repeating: "/", count: 300) + "q"
+        var engine = MatchEngine(template: t, uri: uri)
+        XCTAssertNil(try engine.run())
+        XCTAssertGreaterThan(engine.work, 0)
+        XCTAssertLessThan(engine.work, engine.budget / 2)
     }
 
     func testLongTemplateMatchDoesNotOverflowStack() throws {
