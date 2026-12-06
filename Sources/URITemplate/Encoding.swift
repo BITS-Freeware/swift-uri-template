@@ -44,6 +44,8 @@ func isHexDigit(_ byte: UInt8) -> Bool {
     return false
 }
 
+private let upperHex: [UInt8] = Array("0123456789ABCDEF".utf8)
+
 /// Percent-encodes a string per RFC 6570.
 ///
 /// - Parameters:
@@ -57,26 +59,35 @@ func isHexDigit(_ byte: UInt8) -> Bool {
 func percentEncode(_ s: String, keepReserved: Bool, keepTriplets: Bool) -> String {
     let bytes = Array(s.utf8)
     let n = bytes.count
-    var out = ""
+    var out: [UInt8] = []
+    out.reserveCapacity(n)
     var i = 0
     while i < n {
         let b = bytes[i]
         if isUnreserved(b) || (keepReserved && isReserved(b)) {
-            out.append(Character(UnicodeScalar(b)))
+            out.append(b)
             i += 1
         } else if keepTriplets && b == 0x25 // '%'
             && i + 2 < n
             && isHexDigit(bytes[i + 1])
             && isHexDigit(bytes[i + 2]) {
             // Keep the existing percent-encoded triplet as-is.
-            out.append("%")
-            out.append(Character(UnicodeScalar(bytes[i + 1])))
-            out.append(Character(UnicodeScalar(bytes[i + 2])))
+            out.append(contentsOf: bytes[i...(i + 2)])
             i += 3
         } else {
-            out.append(String(format: "%%%02X", b))
+            out.append(0x25)
+            out.append(upperHex[Int(b >> 4)])
+            out.append(upperHex[Int(b & 0x0F)])
             i += 1
         }
     }
-    return out
+    return String(decoding: out, as: UTF8.self)
+}
+
+/// The first `count` Unicode scalars of `s` (RFC 6570 section 2.4.1 counts
+/// characters as code points, not grapheme clusters).
+func prefixOfScalars(_ s: String, _ count: Int) -> String {
+    var out = String.UnicodeScalarView()
+    for scalar in s.unicodeScalars.prefix(count) { out.append(scalar) }
+    return String(out)
 }
