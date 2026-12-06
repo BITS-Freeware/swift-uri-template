@@ -82,7 +82,7 @@ final class MatchPropertyTests: XCTestCase {
             // RFC 6570 invariant: output is ASCII, with `%` only in triplets.
             XCTAssertTrue(uri.utf8.allSatisfy { $0 < 0x80 && $0 > 0x20 }, "\(tpl) -> \(uri)")
             total += 1
-            guard let m = try? t.match(uri) else { continue }
+            guard let m = try? t.matchStrict(uri) else { continue }
             matched += 1
             XCTAssertEqual(try t.expand(with: m), uri, "\(tpl) -> \(uri) bound \(m)")
         }

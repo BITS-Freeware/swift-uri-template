@@ -9,12 +9,13 @@ All notable changes to this project are recorded here.
 - `match` only accepts text an expression could have produced and backtracks
   over repeated literals, so every binding re-expands to the matched URI.
   `{+a}/{b}` on `x/y/z` now gives `a = "x/y"`, `b = "z"`; `{a}` and `{a*}`
-  no longer match text containing a raw `/`. Behavior change: URIs that
-  matched with non-round-tripping bindings now return `nil`.
-- `match` now verifies every candidate by re-expanding it, so the round-trip
-  guarantee holds (up to percent-encoding hex case). It no longer accepts
-  wrong names in `;`/`?`/`&` expressions, values longer than a prefix
-  modifier, invalid UTF-8, `{.a}`/`{/a}` text it would split wrongly, or
+  no longer match text containing a raw `/`. `matchStrict` returns `nil`
+  for URIs that only matched with non-round-tripping bindings; `match` still
+  accepts loosely encoded ones (see Added).
+- Strict matching verifies every candidate by re-expanding it, so the
+  round-trip guarantee holds (up to percent-encoding hex case). Strict
+  matching no longer accepts wrong names in `;`/`?`/`&` expressions, values
+  longer than a prefix modifier, invalid UTF-8, `{.a}`/`{/a}` text it would split wrongly, or
   undecoded exploded assoc values; `{+a}` keeps triplets such as `%2F` that
   decoding would not reproduce; `{a,b}` no longer binds empty strings.
 - `match` work is linear in the URI length (lookup tables plus a work
@@ -34,6 +35,13 @@ All notable changes to this project are recorded here.
   case: exhaustive `switch` statements over `ValueError` need updating).
 - `ExpansionError.prefixOnUndefined` is documented as never thrown.
 - README states the Swift 5.10 minimum.
+
+### Added
+
+- `matchStrict(_:)` returns only bindings that re-expand to the URI.
+  `match(_:)` tries that first and, when it finds nothing, still accepts
+  loosely encoded URIs as before (unencoded `+`, `:` or `/` in a query
+  value, `%41`, raw non-ASCII), so existing callers keep matching them.
 
 ### Changed
 

@@ -197,9 +197,24 @@ public struct URITemplate: Sendable {
     /// Matches the URI against the template, returning the variables that
     /// would expand to it. Returns `nil` if the URI does not match.
     ///
+    /// When no values would expand to exactly `uri`, loosely encoded URIs
+    /// still match: `+`, `:`, `/` and `?` left unencoded in a query value,
+    /// needlessly encoded characters such as `%41`, and raw non-ASCII text.
+    /// Such bindings may not re-expand to `uri`; use `matchStrict(_:)` when
+    /// every binding must round-trip.
+    ///
     /// Throws `MatchError.ambiguousTemplate` if the template's expressions
     /// cannot be separated unambiguously (see `docs/MATCHING.md`).
     public func match(_ uri: String) throws -> [String: Value]? {
+        if let strict = try matchStrict(uri) { return strict }
+        var engine = MatchEngine(template: self, uri: uri, lenient: true)
+        return try engine.run()
+    }
+
+    /// Like `match(_:)`, but returns only bindings that re-expand to `uri`
+    /// (up to the case of percent-encoding hex digits), and `nil` for any
+    /// URI that no values could expand to.
+    public func matchStrict(_ uri: String) throws -> [String: Value]? {
         var engine = MatchEngine(template: self, uri: uri)
         return try engine.run()
     }

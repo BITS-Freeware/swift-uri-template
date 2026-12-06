@@ -45,6 +45,15 @@ extension MatchEngine {
         return nil
     }
 
+    /// A loose reading of `text` with no re-expansion check, for lenient
+    /// matching: triplets are decoded and other characters kept as they are.
+    func looseBind(_ expr: Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
+        for alt in [false, true] {
+            if let bound = interpret(expr, text, Reading(mode: .full, alt: alt)) { return bound }
+        }
+        return nil
+    }
+
     /// Adds bound variables to `values`. A variable bound twice keeps a full
     /// value over a prefix-cut one; re-expansion rejects any real conflict.
     func merge(_ bound: [BoundVar], into values: inout [String: Value], fromPrefix: inout Set<String>) {

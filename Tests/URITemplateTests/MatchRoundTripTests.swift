@@ -2,14 +2,17 @@ import Foundation
 import XCTest
 @testable import URITemplate
 
-/// Matching must never return bindings that fail to re-expand to the URI
-/// (up to the case of percent-encoding hex digits, RFC 3986 section 6.2.2.1).
+/// Strict matching must never return bindings that fail to re-expand to the
+/// URI (up to the case of percent-encoding hex digits, RFC 3986 section
+/// 6.2.2.1).
 final class MatchRoundTripTests: XCTestCase {
 
-    /// Asserts that `match` either returns nil or bindings that round-trip.
+    /// Asserts that `matchStrict` either returns nil or bindings that
+    /// round-trip, and that lenient `match` does not trap.
     static func assertRoundTripOrNil(_ t: URITemplate, _ uri: String,
                                      file: StaticString = #filePath, line: UInt = #line) {
-        guard let m = try? t.match(uri) else { return }
+        _ = try? t.match(uri)
+        guard let m = try? t.matchStrict(uri) else { return }
         do {
             let back = try t.expand(with: m)
             XCTAssertEqual(normalizedHexCase(back), normalizedHexCase(uri),
@@ -31,7 +34,7 @@ final class MatchRoundTripTests: XCTestCase {
 
     private func m(_ template: String, _ uri: String) throws -> [String: Value]? {
         let t = try URITemplate(template)
-        let result = try t.match(uri)
+        let result = try t.matchStrict(uri)
         Self.assertRoundTripOrNil(t, uri)
         return result
     }

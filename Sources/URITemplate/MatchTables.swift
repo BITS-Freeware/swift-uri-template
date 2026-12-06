@@ -57,7 +57,7 @@ extension MatchEngine {
             var j = n - 1
             while j >= 0 {
                 let b = bytes[j]
-                if isUnreserved(b) || (reserved && isReserved(b)) || extra.contains(b) {
+                if isUnreserved(b) || (reserved && isReserved(b)) || extra.contains(b) || (lenient && b >= 0x80) {
                     limit[j] = limit[j + 1]
                 } else if b == 0x25, j + 2 < n, isHexDigit(bytes[j + 1]), isHexDigit(bytes[j + 2]) {
                     limit[j] = limit[j + 3]
@@ -78,6 +78,19 @@ extension MatchEngine {
     private func allowedCharacters(_ expr: Expression) -> (reserved: Bool, extra: [UInt8]) {
         let exploded = expr.varspecs.contains { $0.explode }
         let eq: String = exploded ? "=" : ""
+        if lenient {
+            // Characters loose URIs leave unencoded. Query values may also
+            // hold URLs; `/`, `?` and `#` stay separators elsewhere.
+            let loose = "!$'()*+:@"
+            switch expr.op {
+            case .plus, .hash: return (true, [])
+            case nil, .dot: return (false, Array(("," + eq + loose).utf8))
+            case .slash: return (false, Array((",/" + eq + loose).utf8))
+            case .semicolon: return (false, Array((",;=" + loose).utf8))
+            case .question: return (false, Array((",&=?/" + loose).utf8))
+            case .ampersand: return (false, Array((",&=?/" + loose).utf8))
+            }
+        }
         switch expr.op {
         case .plus, .hash: return (true, [])
         case nil: return (false, Array(("," + eq).utf8))

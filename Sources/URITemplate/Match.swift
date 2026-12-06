@@ -33,11 +33,17 @@ struct MatchEngine {
 
     var work = 0
     let budget: Int
+    /// Lenient matching (the default `match`, after a strict search finds
+    /// nothing): accepts loosely encoded URIs, such as `+`, `:` or `/` in a
+    /// query value, needlessly encoded unreserved characters (`%41`) and raw
+    /// non-ASCII text, without the re-expansion check.
+    let lenient: Bool
     /// Lookup tables, built lazily and shared by key within one call.
     var tables: [[Int]] = []
     var tableIndex: [String: Int] = [:]
 
-    init(template: URITemplate, uri: String) {
+    init(template: URITemplate, uri: String, lenient: Bool = false) {
+        self.lenient = lenient
         self.template = template
         self.bytes = Array(uri.utf8)
         self.parts = template.parsed.parts
@@ -79,7 +85,7 @@ struct MatchEngine {
     mutating func run() throws -> [String: Value]? {
         try checkSeparable()
         // Expansion output is always ASCII.
-        guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil }
+        if !lenient { guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil } }
         do {
             return try search()
         } catch is OutOfBudget {
@@ -189,6 +195,7 @@ struct MatchEngine {
     /// reproduces the URI.
     private mutating func finish(_ segments: [(start: Int, end: Int)]) throws -> [String: Value]? {
         try charge(4 * bytes.count + parts.count)
+        if lenient { return looseFinish(segments) }
         var values: [String: Value] = [:]
         var fromPrefix = Set<String>()
         for (idx, part) in parts.enumerated() {
@@ -199,6 +206,26 @@ struct MatchEngine {
         }
         guard let out = try? template.expand(with: values),
               normalizedHexCase(out.utf8) == normalizedHexCase(bytes) else { return nil }
+        return values
+    }
+
+    /// Lenient binding: each expression is read back as strictly as it
+    /// round-trips, else loosely; only a variable bound to two different
+    /// values rejects the match.
+    private func looseFinish(_ segments: [(start: Int, end: Int)]) -> [String: Value]? {
+        var values: [String: Value] = [:]
+        var fromPrefix = Set<String>()
+        for (idx, part) in parts.enumerated() {
+            guard case .expression(let expr) = part else { continue }
+            let text = bytes[segments[idx].start..<segments[idx].end]
+            guard let bound = bindExpression(expr, text) ?? looseBind(expr, text) else { return nil }
+            for b in bound where !b.fromPrefix && b.value != .undefined {
+                if let old = values[b.name], old != .undefined, !fromPrefix.contains(b.name), old != b.value {
+                    return nil
+                }
+            }
+            merge(bound, into: &values, fromPrefix: &fromPrefix)
+        }
         return values
     }
 

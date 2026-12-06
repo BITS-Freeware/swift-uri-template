@@ -3,7 +3,16 @@
 `URITemplate.match(_ uri: String) throws -> [String: Value]?` recovers the
 variable values that expand to `uri`. It is the inverse of `expand(with:)`:
 for any template and values in the supported set, `match(expand(values))`
-returns the original values, and every result re-expands to the URI.
+returns the original values.
+
+`match` first looks for values that re-expand to exactly `uri`. When there
+are none, it still accepts loosely encoded URIs, as real clients send them:
+`+`, `:`, `/`, `?` and other sub-delimiters left unencoded in a query value,
+needlessly encoded characters such as `%41`, and raw non-ASCII text. Such a
+binding may not re-expand to the URI. `matchStrict(_:)` skips that second
+step: it returns only bindings that round-trip, and everything below about
+the round-trip guarantee describes it (and every `match` result that has an
+exact reading).
 
 - Returns the recovered `[String: Value]` on a match.
 - Returns `nil` when `uri` does not match the template (a literal is missing,
@@ -33,7 +42,7 @@ consumes the rest of the URI.
 
 ## Round-trip guarantee and backtracking
 
-Every binding `match` returns re-expands to the matched URI, up to the case
+Every binding `matchStrict` returns re-expands to the matched URI, up to the case
 of percent-encoding hex digits (RFC 3986 section 6.2.2.1): `expand(match(u))`
 equals `u` apart from `%2f` versus `%2F`. A URI that no values could expand
 to returns `nil` (for example `{a}` on `%41`, since `A` is never encoded;
@@ -140,4 +149,5 @@ reads them as an assoc. Tests avoid this case by using odd-count lists.
   still return `nil`, mostly expressions with several composite or empty
   varspecs, exploded `{.a*}` items that contain `.`, and prefix values in
   `+`/`#` that contain a raw `%`.
-- A non-ASCII URI never matches: expansion output is always ASCII.
+- A non-ASCII URI never matches strictly, since expansion output is always
+  ASCII; lenient `match` reads raw non-ASCII text as it is.

@@ -19,6 +19,25 @@ final class HostileInputTests: XCTestCase {
         XCTAssertNil(try URITemplate("{a*}").match("x/y"))
     }
 
+    func testLenientMatchAcceptsLooselyEncodedURIs() throws {
+        let q = try URITemplate("/search{?q}")
+        XCTAssertEqual(try q.match("/search?q=a+b")?["q"], .string("a+b"))
+        XCTAssertNil(try q.matchStrict("/search?q=a+b"))
+        let u = try URITemplate("/go{?u}")
+        XCTAssertEqual(try u.match("/go?u=https://example.com/x")?["u"], .string("https://example.com/x"))
+        XCTAssertNil(try u.matchStrict("/go?u=https://example.com/x"))
+        let a = try URITemplate("/users/{id}")
+        XCTAssertEqual(try a.match("/users/%41")?["id"], .string("A"))
+        XCTAssertNil(try a.matchStrict("/users/%41"))
+        XCTAssertEqual(try a.match("/users/\u{E9}t\u{E9}")?["id"], .string("\u{E9}t\u{E9}"))
+        XCTAssertNil(try a.matchStrict("/users/\u{E9}t\u{E9}"))
+        // Strict results are unchanged, and separators still separate.
+        XCTAssertEqual(try a.match("/users/x%20y")?["id"], .string("x y"))
+        XCTAssertNil(try URITemplate("/{a}/{b}").match("/x/y/z"))
+        XCTAssertNil(try URITemplate("{a}/{a}").match("x/y"))
+        XCTAssertNil(try URITemplate("{?a}").match("?b=1"))
+    }
+
     func testMatchRejectsLoneAndSplitPercent() throws {
         XCTAssertNil(try URITemplate("{a}").match("100%"))
         XCTAssertNil(try URITemplate("{a}").match("%zz"))
@@ -38,7 +57,7 @@ final class HostileInputTests: XCTestCase {
         for (tpl, uris) in cases {
             let t = try URITemplate(tpl)
             for uri in uris {
-                guard let m = try t.match(uri) else { continue }
+                guard let m = try t.matchStrict(uri) else { continue }
                 XCTAssertEqual(try t.expand(with: m), uri, "\(tpl) on \(uri)")
             }
         }
