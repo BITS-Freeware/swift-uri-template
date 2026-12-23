@@ -4,6 +4,8 @@ All notable changes to this project are recorded here.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-23
+
 ### Fixed
 
 - An exploded associative array writes `name=` for a pair with an empty
