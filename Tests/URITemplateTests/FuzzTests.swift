@@ -48,7 +48,7 @@ final class FuzzTests: XCTestCase {
         var r = PRNG(state: seed)
         for _ in 0..<cases {
             let c = r.pick(corpus)
-            let values = c.variables.mapValues { Value.from($0) }
+            let values = c.variables.mapValues { URITemplate.Value.from($0) }
             let tpl = r.below(4) == 0 ? c.template : Self.mutate(c.template, &r)
             guard let t = try? URITemplate(tpl) else { continue }
             var uris = [c.expected.first ?? "", Self.mutate(c.expected.first ?? tpl, &r)]

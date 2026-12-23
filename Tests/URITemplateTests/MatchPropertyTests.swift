@@ -30,7 +30,7 @@ final class MatchPropertyTests: XCTestCase {
         (0..<r.below(4)).map { _ in r.pick(atoms) }.joined()
     }
 
-    static func value(_ r: inout PRNG, forPrefix: Bool, atoms: [String] = atoms) -> Value {
+    static func value(_ r: inout PRNG, forPrefix: Bool, atoms: [String] = atoms) -> URITemplate.Value {
         switch forPrefix ? 0 : r.below(5) {
         case 0, 1: return .string(word(&r, atoms: atoms))
         case 2: return .list((0..<r.below(4)).map { _ in word(&r, atoms: atoms) })
@@ -43,9 +43,9 @@ final class MatchPropertyTests: XCTestCase {
     }
 
     /// Returns a random template and values for it.
-    static func randomCase(_ r: inout PRNG, singleSpec: Bool = false) -> (String, [String: Value]) {
+    static func randomCase(_ r: inout PRNG, singleSpec: Bool = false) -> (String, [String: URITemplate.Value]) {
         var tpl = ""
-        var values: [String: Value] = [:]
+        var values: [String: URITemplate.Value] = [:]
         var prefixed = Set<String>()
         let nParts = 1 + r.below(3)
         for i in 0..<nParts {

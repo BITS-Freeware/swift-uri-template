@@ -1,6 +1,6 @@
 import Foundation
 
-/// An error building `Value`s from an `Encodable` value.
+/// An error building `URITemplate.Value`s from an `Encodable` value.
 public enum ValueError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The top-level encoded value was not a JSON object.
     case notAnObject
@@ -26,8 +26,8 @@ public enum ValueError: Error, Equatable, Sendable, CustomStringConvertible {
 
 // MARK: - Building values
 
-extension Value {
-    /// Builds a name-to-`Value` dictionary from an `Encodable` value.
+extension URITemplate.Value {
+    /// Builds a name-to-`URITemplate.Value` dictionary from an `Encodable` value.
     ///
     /// The value is encoded to JSON and each top-level key becomes a
     /// variable. A string, number, or boolean becomes a string value; an
@@ -37,7 +37,7 @@ extension Value {
     /// A list or an object inside another throws `ValueError`.
     ///
     /// `JSONEncoder` doesn't keep the order of an object's keys, so the pairs
-    /// of an associative array are sorted by name. Build a `Value.assoc` for
+    /// of an associative array are sorted by name. Build a `URITemplate.Value.assoc` for
     /// any other order.
     ///
     /// ```swift
@@ -65,7 +65,7 @@ extension Value {
         return out
     }
 
-    /// Maps a JSON value to a `Value`, or throws `ValueError`. Returns `nil`
+    /// Maps a JSON value to a `URITemplate.Value`, or throws `ValueError`. Returns `nil`
     /// for `null`.
     private static func from(json: JSONValue, key: String) throws -> Self? {
         switch json {
@@ -123,7 +123,7 @@ extension URITemplate {
     ///
     /// The expansion must be an absolute URL (have a scheme); otherwise this
     /// returns `nil`.
-    public func expandURL(with values: [String: Value]) throws -> URL? {
+    public func expandURL(with values: [String: URITemplate.Value]) throws -> URL? {
         let s = try expand(with: values)
         guard let url = URL(string: s), url.scheme != nil else {
             return nil
@@ -135,7 +135,7 @@ extension URITemplate {
     ///
     /// The template must expand to a valid URL; otherwise this returns
     /// `nil`.
-    public func expandComponents(with values: [String: Value]) throws -> URLComponents? {
+    public func expandComponents(with values: [String: URITemplate.Value]) throws -> URLComponents? {
         let s = try expand(with: values)
         return URLComponents(string: s)
     }

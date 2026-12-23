@@ -15,7 +15,7 @@ let template = try URITemplate(
     "https://example.com/api/{+path}/{id}?{&list*}&{?assoc*}"
 )
 
-let values: [String: Value] = [
+let values: [String: URITemplate.Value] = [
     "path": .string("users"),
     "id": .string("42"),
     "list": .list(["a", "b", "c"]),

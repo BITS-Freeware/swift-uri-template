@@ -36,7 +36,7 @@ let uri = try template.expand(with: ["var": "value"])
 // "https://example.com/value"
 ```
 
-Values are `[String: Value]`. A `Value` is a string, a list of strings, or an
+Values are `[String: URITemplate.Value]`. A `URITemplate.Value` is a string, a list of strings, or an
 associative array of string pairs:
 
 ```swift
@@ -49,7 +49,7 @@ let files = try URITemplate("/files/{list*}")
 try files.expand(with: ["list": ["a", "b", "c"]])   // "/files/a,b,c"
 
 // An associative array, exploded
-let assoc = Value.assoc([
+let assoc = URITemplate.Value.assoc([
     .init(name: "k1", value: "v1"),
     .init(name: "k2", value: "v2"),
 ])
@@ -77,7 +77,7 @@ try URITemplate("/u/{id}").expand(with: ["id": "42"])   // "/u/42"
 Build the values from any `Encodable` type. Each top-level key becomes a
 variable. Strings, numbers, and booleans are supported, alone and in arrays or
 objects, and `null` counts as undefined. The pairs of an object are sorted by
-name, because `JSONEncoder` doesn't keep their order; build a `Value.assoc` for
+name, because `JSONEncoder` doesn't keep their order; build a `URITemplate.Value.assoc` for
 any other order.
 
 ```swift
@@ -87,7 +87,7 @@ struct Query: Encodable {
 }
 
 let t = try URITemplate("/u/{id}?{tags*}")
-let values = try Value.values(from: Query(id: "42", tags: ["x", "y"]))
+let values = try URITemplate.Value.values(from: Query(id: "42", tags: ["x", "y"]))
 try t.expand(with: values)   // "/u/42?x,y"
 ```
 
@@ -128,7 +128,7 @@ delimiter cannot be told apart, so such a template throws
   unterminated expression, a reserved operator, or a bad variable name).
 - `expand` throws `ExpansionError` when a prefix modifier is applied to a list
   or an associative array.
-- `Value.values(from:)` throws `ValueError` for a value that isn't an object, or
+- `URITemplate.Value.values(from:)` throws `ValueError` for a value that isn't an object, or
   that nests lists or objects inside one another.
 - `match` throws `MatchError.ambiguousTemplate` for a template it cannot
   disambiguate.

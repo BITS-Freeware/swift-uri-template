@@ -15,7 +15,7 @@ struct Piece {
 ///
 /// Create one from a template string; it is parsed immediately and throws
 /// `TemplateError` (with a character position) if the template is not valid.
-/// Expansion is then done with a name-to-`Value` dictionary.
+/// Expansion is then done with a name-to-`URITemplate.Value` dictionary.
 public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
     public let parsed: ParsedTemplate
     public let template: String
@@ -41,7 +41,7 @@ public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
     /// Throws `ExpansionError.prefixOnComposite` when a variable with a
     /// prefix modifier (`{var:3}`) has a list or an associative array as its
     /// value.
-    public func expand(with values: [String: Value]) throws -> String {
+    public func expand(with values: [String: URITemplate.Value]) throws -> String {
         var out = ""
         for part in parsed.parts {
             switch part {
@@ -56,7 +56,7 @@ public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
 
     // MARK: - Expansion
 
-    func expandExpression(_ e: Expression, _ values: [String: Value]) throws -> String {
+    func expandExpression(_ e: URITemplate.Expression, _ values: [String: URITemplate.Value]) throws -> String {
         // Determine the encoding mode for this operator.
         let keepReserved: Bool
         let keepTriplets: Bool
@@ -136,7 +136,7 @@ public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
         return joinPieces(pieces, op: e.op)
     }
 
-    private func joinPieces(_ pieces: [Piece], op: Operator?) -> String {
+    private func joinPieces(_ pieces: [Piece], op: URITemplate.Operator?) -> String {
         guard !pieces.isEmpty else { return "" }
 
         // Helper: render one piece, optionally including its name.
@@ -214,7 +214,7 @@ public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
     ///
     /// Throws `MatchError.ambiguousTemplate` if the template's expressions
     /// cannot be separated unambiguously (see `docs/MATCHING.md`).
-    public func match(_ uri: String) throws -> [String: Value]? {
+    public func match(_ uri: String) throws -> [String: URITemplate.Value]? {
         if let strict = try matchStrict(uri) { return strict }
         var engine = MatchEngine(template: self, uri: uri, lenient: true)
         return try engine.run()
@@ -223,7 +223,7 @@ public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
     /// Like `match(_:)`, but returns only bindings that re-expand to `uri`
     /// (up to the case of percent-encoding hex digits), and `nil` for any
     /// URI that no values could expand to.
-    public func matchStrict(_ uri: String) throws -> [String: Value]? {
+    public func matchStrict(_ uri: String) throws -> [String: URITemplate.Value]? {
         var engine = MatchEngine(template: self, uri: uri)
         return try engine.run()
     }

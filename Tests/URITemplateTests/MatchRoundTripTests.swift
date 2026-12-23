@@ -32,7 +32,7 @@ final class MatchRoundTripTests: XCTestCase {
         return String(decoding: out, as: UTF8.self)
     }
 
-    private func m(_ template: String, _ uri: String) throws -> [String: Value]? {
+    private func m(_ template: String, _ uri: String) throws -> [String: URITemplate.Value]? {
         let t = try URITemplate(template)
         let result = try t.matchStrict(uri)
         Self.assertRoundTripOrNil(t, uri)

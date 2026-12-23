@@ -64,7 +64,7 @@ final class ParserTests: XCTestCase {
     }
 
     func testAllSevenOperators() throws {
-        let expected: [(String, Operator)] = [
+        let expected: [(String, URITemplate.Operator)] = [
             ("{+var}", .plus), ("{#var}", .hash), ("/{.var}", .dot),
             ("/{/var}", .slash), ("/{;var}", .semicolon),
             ("?{?var}", .question), ("&{&var}", .ampersand),

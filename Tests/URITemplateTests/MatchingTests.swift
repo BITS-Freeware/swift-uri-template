@@ -35,7 +35,7 @@ final class MatchingTests: XCTestCase {
     /// entries. Named operators (`;`, `?`, `&`) get string values only, since
     /// a list and an assoc there are only distinguishable by their names and
     /// random names can collide.
-    func makeValue(_ rng: inout SeededRNG, op: Operator?) -> Value {
+    func makeValue(_ rng: inout SeededRNG, op: URITemplate.Operator?) -> URITemplate.Value {
         let lower = Array("abcdefghijklmnopqrstuvwxyz")
         func word(_ n: Int) -> String {
             (0..<n).map { _ in String(lower[rng.below(lower.count)]) }.joined()
@@ -258,7 +258,7 @@ final class MatchingTests: XCTestCase {
 
     func testSeededRoundTrip() throws {
         var rng = SeededRNG(seed: 0xC0FFEE)
-        let ops: [Operator?] = [nil, .plus, .hash, .dot, .slash, .semicolon, .question, .ampersand]
+        let ops: [URITemplate.Operator?] = [nil, .plus, .hash, .dot, .slash, .semicolon, .question, .ampersand]
 
         for _ in 0..<1000 {
             // Build a random template: 1-3 expressions separated by literals.
@@ -266,7 +266,7 @@ final class MatchingTests: XCTestCase {
             // so a literal can never appear inside a value and every boundary
             // is unambiguous.
             var template = ""
-            var values: [String: Value] = [:]
+            var values: [String: URITemplate.Value] = [:]
             let nExpr = 1 + rng.below(3)
             for i in 0..<nExpr {
                 if i > 0 {

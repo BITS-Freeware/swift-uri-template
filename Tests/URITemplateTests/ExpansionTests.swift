@@ -12,7 +12,7 @@ final class ExpansionTests: XCTestCase {
     /// expected string.
     private func matches(_ c: ConformanceCase) throws -> Bool {
         let t = try URITemplate(c.template)
-        let values = c.variables.mapValues { Value.from($0) }
+        let values = c.variables.mapValues { URITemplate.Value.from($0) }
         let result = try t.expand(with: values)
         return c.expected.contains(result)
     }
@@ -27,7 +27,7 @@ final class ExpansionTests: XCTestCase {
                 do {
                     if try !matches(c) {
                         let t = try URITemplate(c.template)
-                        let values = c.variables.mapValues { Value.from($0) }
+                        let values = c.variables.mapValues { URITemplate.Value.from($0) }
                         let result = try t.expand(with: values)
                         failures.append("\(suite.name)#\(i): \(c.template): got \(result), want \(c.expected)")
                     }
@@ -53,7 +53,7 @@ final class ExpansionTests: XCTestCase {
                 do {
                     if try !matches(c) {
                         let t = try URITemplate(c.template)
-                        let values = c.variables.mapValues { Value.from($0) }
+                        let values = c.variables.mapValues { URITemplate.Value.from($0) }
                         let result = try t.expand(with: values)
                         failures.append("\(suite.name)#\(i): \(c.template): got \(result), want \(c.expected)")
                     }
@@ -77,7 +77,7 @@ final class ExpansionTests: XCTestCase {
             do {
                 if try !matches(c) {
                     let t = try URITemplate(c.template)
-                    let values = c.variables.mapValues { Value.from($0) }
+                    let values = c.variables.mapValues { URITemplate.Value.from($0) }
                     let result = try t.expand(with: values)
                     failures.append("#\(i): \(c.template): got \(result), want \(c.expected)")
                 }
@@ -98,7 +98,7 @@ final class ExpansionTests: XCTestCase {
         for (i, c) in cases.enumerated() {
             do {
                 let t = try URITemplate(c.template)
-                let values = c.variables.mapValues { Value.from($0) }
+                let values = c.variables.mapValues { URITemplate.Value.from($0) }
                 _ = try t.expand(with: values)
                 failures.append("#\(i): \(c.template) parsed and expanded (should fail)")
             } catch {
@@ -121,7 +121,7 @@ final class ExpansionTests: XCTestCase {
             count += 1
             do {
                 let t = try URITemplate(c.template)
-                let result = try t.expand(with: c.variables.mapValues { Value.from($0) })
+                let result = try t.expand(with: c.variables.mapValues { URITemplate.Value.from($0) })
                 if !c.expected.contains(result) {
                     failures.append("#\(i): \(c.template): got \(result), want \(c.expected)")
                 }

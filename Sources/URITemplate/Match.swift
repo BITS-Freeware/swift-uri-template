@@ -82,7 +82,7 @@ struct MatchEngine {
     /// Runs the match. Returns the recovered values, or `nil` when the URI
     /// does not match the template. Throws `MatchError.ambiguousTemplate`
     /// when the template's expressions cannot be separated.
-    mutating func run() throws -> [String: Value]? {
+    mutating func run() throws -> [String: URITemplate.Value]? {
         try checkSeparable()
         // Expansion output is always ASCII.
         if !lenient { guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil } }
@@ -107,7 +107,7 @@ struct MatchEngine {
         if work > budget { throw OutOfBudget() }
     }
 
-    private mutating func search() throws -> [String: Value]? {
+    private mutating func search() throws -> [String: URITemplate.Value]? {
         let n = bytes.count
         var segments = [(start: Int, end: Int)](repeating: (0, 0), count: parts.count)
         var stack: [Choice] = []
@@ -149,7 +149,7 @@ struct MatchEngine {
         }
     }
 
-    private mutating func makeChoice(part i: Int, expr: Expression, start: Int) throws -> Choice {
+    private mutating func makeChoice(part i: Int, expr: URITemplate.Expression, start: Int) throws -> Choice {
         let limit = try validLimit(expr, from: start)
         let kind: ChoiceKind
         if i + 1 == parts.count {
@@ -193,10 +193,10 @@ struct MatchEngine {
 
     /// Binds every expression and accepts the match only if re-expanding
     /// reproduces the URI.
-    private mutating func finish(_ segments: [(start: Int, end: Int)]) throws -> [String: Value]? {
+    private mutating func finish(_ segments: [(start: Int, end: Int)]) throws -> [String: URITemplate.Value]? {
         try charge(4 * bytes.count + parts.count)
         if lenient { return looseFinish(segments) }
-        var values: [String: Value] = [:]
+        var values: [String: URITemplate.Value] = [:]
         var fromPrefix = Set<String>()
         for (idx, part) in parts.enumerated() {
             guard case .expression(let expr) = part else { continue }
@@ -212,8 +212,8 @@ struct MatchEngine {
     /// Lenient binding: each expression is read back as strictly as it
     /// round-trips, else loosely; only a variable bound to two different
     /// values rejects the match.
-    private func looseFinish(_ segments: [(start: Int, end: Int)]) -> [String: Value]? {
-        var values: [String: Value] = [:]
+    private func looseFinish(_ segments: [(start: Int, end: Int)]) -> [String: URITemplate.Value]? {
+        var values: [String: URITemplate.Value] = [:]
         var fromPrefix = Set<String>()
         for (idx, part) in parts.enumerated() {
             guard case .expression(let expr) = part else { continue }

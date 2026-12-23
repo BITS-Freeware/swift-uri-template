@@ -44,7 +44,7 @@ extension MatchEngine {
     /// output of `expr` (or the end of the URI). Valid output is unreserved
     /// characters, `%XX` triplets, reserved characters for `+` and `#`, and
     /// the operator's own punctuation.
-    mutating func validLimit(_ expr: Expression, from: Int) throws -> Int {
+    mutating func validLimit(_ expr: URITemplate.Expression, from: Int) throws -> Int {
         let (reserved, extra) = allowedCharacters(expr)
         let key = "V" + (reserved ? "r" : "-") + String(decoding: extra, as: UTF8.self)
         let t: Int
@@ -75,7 +75,7 @@ extension MatchEngine {
 
     /// Characters an expression's expansion may contain besides unreserved
     /// characters and triplets.
-    private func allowedCharacters(_ expr: Expression) -> (reserved: Bool, extra: [UInt8]) {
+    private func allowedCharacters(_ expr: URITemplate.Expression) -> (reserved: Bool, extra: [UInt8]) {
         let exploded = expr.varspecs.contains { $0.explode }
         let eq: String = exploded ? "=" : ""
         if lenient {
