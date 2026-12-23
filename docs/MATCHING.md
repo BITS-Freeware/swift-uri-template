@@ -1,6 +1,6 @@
 # Matching
 
-`URITemplate.match(_ uri: String) throws -> [String: Value]?` recovers the
+`URITemplate.match(_ uri: String) throws -> [String: URITemplate.Value]?` recovers the
 variable values that expand to `uri`. It is the inverse of `expand(with:)`:
 for any template and values in the supported set, `match(expand(values))`
 returns the original values.
@@ -14,7 +14,7 @@ step: it returns only bindings that round-trip, and everything below about
 the round-trip guarantee describes it (and every `match` result that has an
 exact reading).
 
-- Returns the recovered `[String: Value]` on a match.
+- Returns the recovered `[String: URITemplate.Value]` on a match.
 - Returns `nil` when `uri` does not match the template (a literal is missing,
   or the URI is longer than the template can consume).
 - Throws `MatchError.ambiguousTemplate` when the template's expressions cannot

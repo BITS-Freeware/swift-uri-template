@@ -19,7 +19,7 @@ final class FoundationHelpersTests: XCTestCase {
     func testValuesFromEncodable() throws {
         let q = Query(q: "swift", tags: ["a", "b"], page: 3, fresh: true,
                       meta: ["k1": "v1", "k2": "v2"])
-        let values = try Value.values(from: q)
+        let values = try URITemplate.Value.values(from: q)
         XCTAssertEqual(values["q"], .string("swift"))
         XCTAssertEqual(values["tags"], .list(["a", "b"]))
         XCTAssertEqual(values["page"], .string("3"))
@@ -40,7 +40,7 @@ final class FoundationHelpersTests: XCTestCase {
 
     func testValuesFromEncodableFractionalNumber() throws {
         struct F: Encodable { let x: Double }
-        let values = try Value.values(from: F(x: 1.5))
+        let values = try URITemplate.Value.values(from: F(x: 1.5))
         XCTAssertEqual(values["x"], .string("1.5"))
     }
 
@@ -53,7 +53,7 @@ final class FoundationHelpersTests: XCTestCase {
                 try c.encode(2)
             }
         }
-        XCTAssertThrowsError(try Value.values(from: Wrap())) {
+        XCTAssertThrowsError(try URITemplate.Value.values(from: Wrap())) {
             XCTAssertEqual($0 as? ValueError, .notAnObject)
         }
     }
@@ -61,12 +61,12 @@ final class FoundationHelpersTests: XCTestCase {
     func testValuesFromEncodableNotRepresentable() {
         // A list inside a list is not representable.
         struct Bad: Encodable { let items: [[Int]] }
-        XCTAssertThrowsError(try Value.values(from: Bad(items: [[1, 2]]))) {
+        XCTAssertThrowsError(try URITemplate.Value.values(from: Bad(items: [[1, 2]]))) {
             XCTAssertEqual($0 as? ValueError, .notRepresentable("items"))
         }
         // A nested object inside an assoc is not representable.
         struct BadAssoc: Encodable { let meta: [String: [Int]] }
-        XCTAssertThrowsError(try Value.values(from: BadAssoc(meta: ["k": [1]]))) {
+        XCTAssertThrowsError(try URITemplate.Value.values(from: BadAssoc(meta: ["k": [1]]))) {
             XCTAssertEqual($0 as? ValueError, .notRepresentable("meta"))
         }
     }

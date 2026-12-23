@@ -5,13 +5,13 @@
 public struct ParsedTemplate: Hashable, Sendable {
     public enum Part: Hashable, Sendable {
         case literal(String)
-        case expression(Expression)
+        case expression(URITemplate.Expression)
     }
 
     public let parts: [Part]
     public let template: String
 
-    public var expressions: [Expression] {
+    public var expressions: [URITemplate.Expression] {
         parts.compactMap {
             if case .expression(let e) = $0 { return e }
             return nil
@@ -19,34 +19,36 @@ public struct ParsedTemplate: Hashable, Sendable {
     }
 }
 
-/// One `{ ... }` expression.
-public struct Expression: Hashable, Sendable {
-    public let op: Operator?
-    public let varspecs: [VarSpec]
-    /// Offset of the opening brace in the template, in Unicode code points.
-    public let position: Int
-}
+extension URITemplate {
+    /// One `{ ... }` expression.
+    public struct Expression: Hashable, Sendable {
+        public let op: Operator?
+        public let varspecs: [VarSpec]
+        /// Offset of the opening brace in the template, in Unicode code points.
+        public let position: Int
+    }
 
-/// The expression operator. `nil` (no operator) is simple string expansion.
-public enum Operator: Character, Equatable, Sendable {
-    case plus = "+"      // +
-    case hash = "#"      // #
-    case dot = "."       // .
-    case slash = "/"     // /
-    case semicolon = ";" // ;
-    case question = "?"  // ?
-    case ampersand = "&" // &
+    /// The expression operator. `nil` (no operator) is simple string expansion.
+    public enum Operator: Character, Equatable, Sendable {
+        case plus = "+"      // +
+        case hash = "#"      // #
+        case dot = "."       // .
+        case slash = "/"     // /
+        case semicolon = ";" // ;
+        case question = "?"  // ?
+        case ampersand = "&" // &
 
-    public init?(character: Character) {
-        switch character {
-        case "+": self = .plus
-        case "#": self = .hash
-        case ".": self = .dot
-        case "/": self = .slash
-        case ";": self = .semicolon
-        case "?": self = .question
-        case "&": self = .ampersand
-        default: return nil
+        public init?(character: Character) {
+            switch character {
+            case "+": self = .plus
+            case "#": self = .hash
+            case ".": self = .dot
+            case "/": self = .slash
+            case ";": self = .semicolon
+            case "?": self = .question
+            case "&": self = .ampersand
+            default: return nil
+            }
         }
     }
 }
@@ -154,11 +156,11 @@ private struct TemplateScanner {
     }
 
     /// expression = "{" [ operator ] variable-list "}"
-    func parseExpression(open: Int, close: Int) throws -> Expression {
+    func parseExpression(open: Int, close: Int) throws -> URITemplate.Expression {
         var start = open + 1
-        var op: Operator?
+        var op: URITemplate.Operator?
         if start < close {
-            if let found = Operator(character: Character(scalars[start])) {
+            if let found = URITemplate.Operator(character: Character(scalars[start])) {
                 op = found
                 start += 1
             } else if "=,!@|".unicodeScalars.contains(scalars[start]) {
@@ -175,7 +177,7 @@ private struct TemplateScanner {
             if end == close { break }
             start = end + 1
         }
-        return Expression(op: op, varspecs: varspecs, position: open)
+        return URITemplate.Expression(op: op, varspecs: varspecs, position: open)
     }
 
     /// varspec = varname [ ":" max-length / "*" ]

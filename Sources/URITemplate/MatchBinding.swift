@@ -15,7 +15,7 @@ struct Reading {
 /// One variable recovered from an expression's text.
 struct BoundVar {
     let name: String
-    let value: Value
+    let value: URITemplate.Value
     /// True when the varspec had a prefix modifier (the value may be cut).
     let fromPrefix: Bool
 }
@@ -23,7 +23,7 @@ struct BoundVar {
 extension MatchEngine {
     /// The variables `expr` binds when it expanded to `text`, or `nil` when
     /// no reading of the text re-expands to it.
-    func bindExpression(_ expr: Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
+    func bindExpression(_ expr: URITemplate.Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
         if text.isEmpty {
             return expr.varspecs.map { BoundVar(name: $0.name, value: .undefined, fromPrefix: $0.prefix != nil) }
         }
@@ -38,7 +38,7 @@ extension MatchEngine {
         for mode in modes {
             for alt in [false, true] {
                 guard let bound = interpret(expr, text, Reading(mode: mode, alt: alt, keepsTriplets: keepsTriplets)) else { continue }
-                var values: [String: Value] = [:]
+                var values: [String: URITemplate.Value] = [:]
                 var fromPrefix = Set<String>()
                 merge(bound, into: &values, fromPrefix: &fromPrefix)
                 guard let out = try? template.expandExpression(expr, values) else { continue }
@@ -50,7 +50,7 @@ extension MatchEngine {
 
     /// A loose reading of `text` with no re-expansion check, for lenient
     /// matching: triplets are decoded and other characters kept as they are.
-    func looseBind(_ expr: Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
+    func looseBind(_ expr: URITemplate.Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
         let keepsTriplets = expr.op == .plus || expr.op == .hash
         for alt in [false, true] {
             if let bound = interpret(expr, text, Reading(mode: .full, alt: alt, keepsTriplets: keepsTriplets)) { return bound }
@@ -60,7 +60,7 @@ extension MatchEngine {
 
     /// Adds bound variables to `values`. A variable bound twice keeps a full
     /// value over a prefix-cut one; re-expansion rejects any real conflict.
-    func merge(_ bound: [BoundVar], into values: inout [String: Value], fromPrefix: inout Set<String>) {
+    func merge(_ bound: [BoundVar], into values: inout [String: URITemplate.Value], fromPrefix: inout Set<String>) {
         for b in bound {
             let existing = values[b.name]
             if existing == nil || existing == .undefined
@@ -71,7 +71,7 @@ extension MatchEngine {
         }
     }
 
-    private func interpret(_ expr: Expression, _ text: ArraySlice<UInt8>, _ r: Reading) -> [BoundVar]? {
+    private func interpret(_ expr: URITemplate.Expression, _ text: ArraySlice<UInt8>, _ r: Reading) -> [BoundVar]? {
         var body = text
         if let first = expr.op?.rawValue.asciiValue, expr.op != .plus {
             guard body.first == first else { return nil }
@@ -119,7 +119,7 @@ extension MatchEngine {
         return out
     }
 
-    private func positionalValue(_ vs: VarSpec, _ pieces: [ArraySlice<UInt8>], _ r: Reading) -> Value? {
+    private func positionalValue(_ vs: VarSpec, _ pieces: [ArraySlice<UInt8>], _ r: Reading) -> URITemplate.Value? {
         if let prefix = vs.prefix {
             guard pieces.count == 1, let s = decode(pieces[0], r.mode),
                   countOfCharacters(s, keepTriplets: r.keepsTriplets) <= prefix else { return nil }
@@ -135,7 +135,7 @@ extension MatchEngine {
 
     /// A non-exploded value: one item is a string, an even count above two
     /// reads as an associative array, anything else as a list.
-    private func composite(_ text: ArraySlice<UInt8>, _ r: Reading) -> Value? {
+    private func composite(_ text: ArraySlice<UInt8>, _ r: Reading) -> URITemplate.Value? {
         guard let items = decodeAll(split(text, on: 0x2C), r) else { return nil }
         if items.count == 1 { return r.alt ? .list(items) : .string(items[0]) }
         if items.count > 2 && items.count.isMultiple(of: 2) {
@@ -148,7 +148,7 @@ extension MatchEngine {
 
     /// Exploded associative-array pieces: `name=value`, or a bare name for
     /// an empty value after `;`.
-    private func assoc(_ pieces: [ArraySlice<UInt8>], _ r: Reading, emptyNeedsEquals: Bool) -> Value? {
+    private func assoc(_ pieces: [ArraySlice<UInt8>], _ r: Reading, emptyNeedsEquals: Bool) -> URITemplate.Value? {
         var entries: [AssocEntry] = []
         for piece in pieces {
             let (name, value) = splitName(piece)
@@ -199,7 +199,7 @@ extension MatchEngine {
             }
             // `;name` (no `=`) is the empty-value form.
             let raw = mine.map { splitName($0).value ?? $0[$0.endIndex...] }
-            let value: Value
+            let value: URITemplate.Value
             if vs.explode {
                 guard let items = decodeAll(raw, r) else { return nil }
                 value = items.count == 1 ? .string(items[0]) : .list(items)

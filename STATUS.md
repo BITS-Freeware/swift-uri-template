@@ -10,9 +10,7 @@
 ## Needs the Maintainer
 
 - Release 0.2.0: approve the version, then tag the commit on `main`.
-- Breaking changes left for a decision: renaming the generic public types
-  `Value`, `Expression` (also a Foundation type), and `Operator`; and moving to
-  Swift 6 language mode.
+- Breaking change left for a decision: moving to Swift 6 language mode.
 
 ## Notes
 
@@ -28,3 +26,5 @@
 - 2026-12-23: review for 0.2.0: empty pairs, prefixes and triplets, a parser
   over code points, stable `Encodable` values, and CI with a pinned action (108
   tests). Older entries are in `docs/LOG.md`.
+- 2026-12-23: `Value`, `Expression`, and `Operator` moved into `URITemplate`
+  (decision 0009).

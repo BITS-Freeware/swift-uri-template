@@ -8,7 +8,7 @@ final class ValueTests: XCTestCase {
     // MARK: - Kinds
 
     func testStringKind() {
-        let v = Value.string("hello")
+        let v = URITemplate.Value.string("hello")
         XCTAssertEqual(v, .string("hello"))
         XCTAssertEqual(v.stringValue, "hello")
         XCTAssertFalse(v.isComposite)
@@ -16,7 +16,7 @@ final class ValueTests: XCTestCase {
     }
 
     func testListKind() {
-        let v = Value.list(["a", "b"])
+        let v = URITemplate.Value.list(["a", "b"])
         XCTAssertEqual(v, .list(["a", "b"]))
         XCTAssertNil(v.stringValue)
         XCTAssertTrue(v.isComposite)
@@ -24,7 +24,7 @@ final class ValueTests: XCTestCase {
     }
 
     func testAssocKindKeepsPairOrder() {
-        let v = Value.assoc([
+        let v = URITemplate.Value.assoc([
             AssocEntry(name: "b", value: "2"),
             AssocEntry(name: "a", value: "1"),
         ])
@@ -44,7 +44,7 @@ final class ValueTests: XCTestCase {
     }
 
     func testUndefinedKind() {
-        let v = Value.undefined
+        let v = URITemplate.Value.undefined
         XCTAssertNil(v.stringValue)
         XCTAssertFalse(v.isComposite)
         XCTAssertTrue(v.isUndefined)
@@ -53,7 +53,7 @@ final class ValueTests: XCTestCase {
     // MARK: - Empty list / empty assoc are undefined (RFC 6570 2.3)
 
     func testEmptyListIsUndefined() {
-        let v = Value.list([])
+        let v = URITemplate.Value.list([])
         XCTAssertTrue(v.isUndefined)
         XCTAssertTrue(v.isComposite)
         // Distinct from the explicit undefined case.
@@ -61,14 +61,14 @@ final class ValueTests: XCTestCase {
     }
 
     func testEmptyAssocIsUndefined() {
-        let v = Value.assoc([])
+        let v = URITemplate.Value.assoc([])
         XCTAssertTrue(v.isUndefined)
         XCTAssertTrue(v.isComposite)
         XCTAssertNotEqual(v, .undefined)
     }
 
     func testEmptyStringIsDefined() {
-        let v = Value.string("")
+        let v = URITemplate.Value.string("")
         XCTAssertFalse(v.isUndefined)
         XCTAssertEqual(v.stringValue, "")
     }
@@ -76,17 +76,17 @@ final class ValueTests: XCTestCase {
     // MARK: - Literal conformances
 
     func testStringLiteral() {
-        let v: Value = "hello"
+        let v: URITemplate.Value = "hello"
         XCTAssertEqual(v, .string("hello"))
     }
 
     func testArrayLiteral() {
-        let v: Value = ["a", "b"]
+        let v: URITemplate.Value = ["a", "b"]
         XCTAssertEqual(v, .list(["a", "b"]))
     }
 
     func testDictionaryLiteralKeepsPairOrder() {
-        let v: Value = ["b": "2", "a": "1"]
+        let v: URITemplate.Value = ["b": "2", "a": "1"]
         XCTAssertEqual(v, .assoc([
             AssocEntry(name: "b", value: "2"),
             AssocEntry(name: "a", value: "1"),

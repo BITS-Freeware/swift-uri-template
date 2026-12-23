@@ -7,7 +7,7 @@ import Foundation
 /// associative-array variables depend on the order the keys appear in the
 /// JSON file (the reference implementations preserve insertion order), so
 /// the harness parses the suite files with this small ordered parser
-/// instead. `Value.values(from:)` uses it to keep every digit of a number.
+/// instead. `URITemplate.Value.values(from:)` uses it to keep every digit of a number.
 enum JSONValue {
     /// An object with its keys in file order.
     case object([(String, JSONValue)])

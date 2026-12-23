@@ -4,7 +4,7 @@ import XCTest
 
 /// Regression tests for the 0.2.0 review.
 final class ReviewTests: XCTestCase {
-    private func expand(_ template: String, _ values: [String: Value]) throws -> String {
+    private func expand(_ template: String, _ values: [String: URITemplate.Value]) throws -> String {
         try URITemplate(template).expand(with: values)
     }
 
@@ -22,7 +22,7 @@ final class ReviewTests: XCTestCase {
     /// RFC 6570 section 3.2.1: a pair is always "name=value" when the
     /// operator is not a named one, even with an empty value.
     func testExplodedPairsWithEmptyValuesKeepTheEqualsSign() throws {
-        let values: [String: Value] = ["a": ["x": "", "y": "1"]]
+        let values: [String: URITemplate.Value] = ["a": ["x": "", "y": "1"]]
         XCTAssertEqual(try expand("{a*}", values), "x=,y=1")
         XCTAssertEqual(try expand("{+a*}", values), "x=,y=1")
         XCTAssertEqual(try expand("{#a*}", values), "#x=,y=1")
@@ -35,7 +35,7 @@ final class ReviewTests: XCTestCase {
     }
 
     func testExplodedPairsWithEmptyValuesMatchBack() throws {
-        let values: [String: Value] = ["a": ["x": "", "y": "1"]]
+        let values: [String: URITemplate.Value] = ["a": ["x": "", "y": "1"]]
         for template in ["{a*}", "{+a*}", "{#a*}", "{.a*}", "{/a*}", "{;a*}", "{?a*}", "{&a*}"] {
             let parsed = try URITemplate(template)
             XCTAssertEqual(try parsed.matchStrict(try parsed.expand(with: values)), values, template)
@@ -46,7 +46,7 @@ final class ReviewTests: XCTestCase {
     /// RFC 6570 section 3.2.1: a prefix does not split triplets that encode
     /// one code point.
     func testPrefixKeepsTripletsWholeInReservedExpansion() throws {
-        let values: [String: Value] = ["v": "a%20b", "e": "%C3%A9x", "bad": "%C3x%ZZ"]
+        let values: [String: URITemplate.Value] = ["v": "a%20b", "e": "%C3%A9x", "bad": "%C3x%ZZ"]
         XCTAssertEqual(try expand("{+v:1}", values), "a")
         XCTAssertEqual(try expand("{+v:2}", values), "a%20")
         XCTAssertEqual(try expand("{#v:3}", values), "#a%20b")
@@ -127,7 +127,7 @@ final class ReviewTests: XCTestCase {
                 try container.encodeNil()
             }
         }
-        let values = try Value.values(from: Search())
+        let values = try URITemplate.Value.values(from: Search())
         XCTAssertEqual(values["ids"], ["1", "2"])
         XCTAssertEqual(values["flags"], ["true"])
         XCTAssertNil(values["missing"])
@@ -136,19 +136,19 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(values["tenth"], "0.1")
         XCTAssertEqual(values["price"], "1234567890.12345678901")
         XCTAssertEqual(values["mark"], "\u{301}x")
-        XCTAssertEqual(try Value.values(from: ["a": Null()]), [:])
+        XCTAssertEqual(try URITemplate.Value.values(from: ["a": Null()]), [:])
     }
 
     /// The order must not change between runs, so pairs are sorted.
     func testValuesFromEncodableSortPairs() throws {
-        let values = try Value.values(from: Search())
+        let values = try URITemplate.Value.values(from: Search())
         XCTAssertEqual(values["pairs"], ["a": "3", "m": "2", "z": "1"])
     }
 
     func testNumberText() {
-        XCTAssertEqual(Value.numberText("0.10000000000000001"), "0.1")
-        XCTAssertEqual(Value.numberText("12345678901234567890"), "12345678901234567890")
-        XCTAssertEqual(Value.numberText("-0.25"), "-0.25")
-        XCTAssertEqual(Value.numberText("1e+20"), "1e+20")
+        XCTAssertEqual(URITemplate.Value.numberText("0.10000000000000001"), "0.1")
+        XCTAssertEqual(URITemplate.Value.numberText("12345678901234567890"), "12345678901234567890")
+        XCTAssertEqual(URITemplate.Value.numberText("-0.25"), "-0.25")
+        XCTAssertEqual(URITemplate.Value.numberText("1e+20"), "1e+20")
     }
 }

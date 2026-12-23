@@ -94,14 +94,14 @@ final class HostileInputTests: XCTestCase {
 
     func testPrefixCountsCodePoints() throws {
         let t = try URITemplate("{v:1}")
-        XCTAssertEqual(try t.expand(with: ["v": Value.string("e\u{301}x")]), "e")
-        XCTAssertEqual(try t.expand(with: ["v": Value.string("\u{1F1FA}\u{1F1F8}")]), "%F0%9F%87%BA")
+        XCTAssertEqual(try t.expand(with: ["v": URITemplate.Value.string("e\u{301}x")]), "e")
+        XCTAssertEqual(try t.expand(with: ["v": URITemplate.Value.string("\u{1F1FA}\u{1F1F8}")]), "%F0%9F%87%BA")
         let t2 = try URITemplate("{v:2}")
-        XCTAssertEqual(try t2.expand(with: ["v": Value.string("e\u{301}x")]), "e%CC%81")
+        XCTAssertEqual(try t2.expand(with: ["v": URITemplate.Value.string("e\u{301}x")]), "e%CC%81")
     }
 
     func testPrefixOnUndefinedIsSkipped() throws {
-        XCTAssertEqual(try URITemplate("a{u:3}b").expand(with: [String: Value]()), "ab")
+        XCTAssertEqual(try URITemplate("a{u:3}b").expand(with: [String: URITemplate.Value]()), "ab")
     }
 
     // MARK: Encoding speed
@@ -109,14 +109,14 @@ final class HostileInputTests: XCTestCase {
     func testEncodingLargeValueIsFast() throws {
         let value = String(repeating: "é", count: 200_000)
         let start = Date()
-        let out = try URITemplate("{v}").expand(with: ["v": Value.string(value)])
+        let out = try URITemplate("{v}").expand(with: ["v": URITemplate.Value.string(value)])
         XCTAssertEqual(out.count, 200_000 * 6)
         XCTAssertLessThan(Date().timeIntervalSince(start), 10)
     }
 
     func testEncodingKeepsLowercaseAndTripletBehaviour() throws {
-        XCTAssertEqual(try URITemplate("{v}").expand(with: ["v": Value.string("a b\u{FF}%")]), "a%20b%C3%BF%25")
-        XCTAssertEqual(try URITemplate("{+v}").expand(with: ["v": Value.string("%2f%2")]), "%2f%252")
+        XCTAssertEqual(try URITemplate("{v}").expand(with: ["v": URITemplate.Value.string("a b\u{FF}%")]), "a%20b%C3%BF%25")
+        XCTAssertEqual(try URITemplate("{+v}").expand(with: ["v": URITemplate.Value.string("%2f%2")]), "%2f%252")
     }
 
     // MARK: JSON helper
@@ -157,7 +157,7 @@ final class HostileInputTests: XCTestCase {
     struct Wrapper: Encodable { let k: Nest }
 
     func testDeepEncodableThrowsValueError() {
-        XCTAssertThrowsError(try Value.values(from: Wrapper(k: Nest(depth: 400)))) { error in
+        XCTAssertThrowsError(try URITemplate.Value.values(from: Wrapper(k: Nest(depth: 400)))) { error in
             XCTAssertEqual(error as? ValueError, .nestingTooDeep, "\(error)")
         }
     }
@@ -167,10 +167,10 @@ final class HostileInputTests: XCTestCase {
     func testPublicTypesAreSendable() {
         func requireSendable<T: Sendable>(_: T.Type) {}
         requireSendable(URITemplate.self)
-        requireSendable(Value.self)
+        requireSendable(URITemplate.Value.self)
         requireSendable(AssocEntry.self)
         requireSendable(ParsedTemplate.self)
-        requireSendable(Expression.self)
+        requireSendable(URITemplate.Expression.self)
         requireSendable(VarSpec.self)
         requireSendable(TemplateError.self)
         requireSendable(ExpansionError.self)

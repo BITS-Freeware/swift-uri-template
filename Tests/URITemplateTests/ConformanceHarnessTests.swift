@@ -44,7 +44,7 @@ final class ConformanceHarnessTests: XCTestCase {
         for (i, c) in cases.enumerated() {
             do {
                 let t = try URITemplate(c.template)
-                let values = c.variables.mapValues { Value.from($0) }
+                let values = c.variables.mapValues { URITemplate.Value.from($0) }
                 _ = try t.expand(with: values)
                 failures.append("#\(i): \(c.template) parsed and expanded (should fail)")
             } catch {
@@ -58,11 +58,11 @@ final class ConformanceHarnessTests: XCTestCase {
     }
 }
 
-extension Value {
-    /// Converts a harness suite variable into a `Value`.
+extension URITemplate.Value {
+    /// Converts a harness suite variable into a `URITemplate.Value`.
     ///
-    /// Returns `Self` (not `Value`): once `Value` conforms to
-    /// `ExpressibleByDictionaryLiteral`, the name `Value.Value` inside this
+    /// Returns `Self` (not `URITemplate.Value`): once `URITemplate.Value` conforms to
+    /// `ExpressibleByDictionaryLiteral`, the name `URITemplate.Value.Value` inside this
     /// extension resolves to that protocol's associated type (`String`),
     /// shadowing the enum. `Self` avoids the collision.
     static func from(_ v: Variable) -> Self {

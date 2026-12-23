@@ -17,7 +17,7 @@ All notable changes to this project are recorded here.
 - A `TemplateError` in a variable list carries the whole template; it carried
   only the part at fault, which `position` did not refer to. Positions count
   Unicode code points.
-- `Value.values(from:)` keeps every digit of integers and `Decimal`s, sorts
+- `URITemplate.Value.values(from:)` keeps every digit of integers and `Decimal`s, sorts
   the pairs of associative arrays (their order changed from run to run), and
   accepts strings that start with a combining mark.
 - `match` only accepts text an expression could have produced and backtracks
@@ -43,9 +43,9 @@ All notable changes to this project are recorded here.
 - The internal JSON reader rejects `\u` escapes with a sign (`\u+041`).
 - The prefix modifier counts Unicode code points, not grapheme clusters.
 - Percent-encoding uses a lookup table instead of per-byte `String(format:)`.
-- The internal JSON reader (used by `Value.values(from:)`) limits nesting to
+- The internal JSON reader (used by `URITemplate.Value.values(from:)`) limits nesting to
   256 levels and rejects lone surrogate escapes instead of trapping.
-  `Value.values(from:)` throws the new `ValueError.nestingTooDeep` (a new
+  `URITemplate.Value.values(from:)` throws the new `ValueError.nestingTooDeep` (a new
   case: exhaustive `switch` statements over `ValueError` need updating).
 - `ExpansionError.prefixOnUndefined` is documented as never thrown.
 - README states the Swift 5.10 minimum.
@@ -53,9 +53,9 @@ All notable changes to this project are recorded here.
 ### Added
 
 - `URITemplate.variableNames`, the variables of a template in order.
-- `Value.values(from:)` accepts numbers and booleans inside lists and objects,
+- `URITemplate.Value.values(from:)` accepts numbers and booleans inside lists and objects,
   and leaves out `null`, which it used to refuse.
-- `URITemplate`, `ParsedTemplate`, `Value`, and the types they hold are
+- `URITemplate`, `ParsedTemplate`, `URITemplate.Value`, and the types they hold are
   `Hashable`, and a `URITemplate` prints as its template.
 - `matchStrict(_:)` returns only bindings that re-expand to the URI.
   `match(_:)` tries that first and, when it finds nothing, still accepts
@@ -64,6 +64,10 @@ All notable changes to this project are recorded here.
 
 ### Changed
 
+- **Three public types have moved into `URITemplate`**: use
+  `URITemplate.Value`, `URITemplate.Operator`, and `URITemplate.Expression`,
+  which clashed with Foundation's `Expression`. The old names `Value` and
+  `Operator` still work, with a warning.
 - Public API types are now `Sendable`.
 - `JSONValue`, `JSONError` and `OrderedJSONParser` are no longer public (they
   were test-support types that collided with other libraries' names). No
