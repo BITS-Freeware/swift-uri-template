@@ -30,6 +30,11 @@ keep their encoded order.
 Because `JSONEncoder` does not guarantee key order, tests that assert assoc
 contents compare order-insensitively.
 
+## Amended by 0008
+
+Pairs are sorted by name. Numbers and booleans are accepted inside lists and
+objects, and `null` is left out. See decision 0008.
+
 ## Consequences
 
 - `OrderedJSONParser`/`JSONValue`/`JSONError` are now part of the public

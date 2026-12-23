@@ -59,9 +59,9 @@ final class FoundationHelpersTests: XCTestCase {
     }
 
     func testValuesFromEncodableNotRepresentable() {
-        // A list containing a number is not representable.
-        struct Bad: Encodable { let items: [Int] }
-        XCTAssertThrowsError(try Value.values(from: Bad(items: [1, 2]))) {
+        // A list inside a list is not representable.
+        struct Bad: Encodable { let items: [[Int]] }
+        XCTAssertThrowsError(try Value.values(from: Bad(items: [[1, 2]]))) {
             XCTAssertEqual($0 as? ValueError, .notRepresentable("items"))
         }
         // A nested object inside an assoc is not representable.

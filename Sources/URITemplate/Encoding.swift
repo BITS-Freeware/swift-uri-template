@@ -84,10 +84,58 @@ func percentEncode(_ s: String, keepReserved: Bool, keepTriplets: Bool) -> Strin
     return String(decoding: out, as: UTF8.self)
 }
 
-/// The first `count` Unicode scalars of `s` (RFC 6570 section 2.4.1 counts
-/// characters as code points, not grapheme clusters).
-func prefixOfScalars(_ s: String, _ count: Int) -> String {
-    var out = String.UnicodeScalarView()
-    for scalar in s.unicodeScalars.prefix(count) { out.append(scalar) }
-    return String(out)
+/// The first `count` characters of `s` for a prefix modifier (RFC 6570
+/// section 2.4.1 counts Unicode code points, not grapheme clusters).
+///
+/// With `keepTriplets` (reserved and fragment expansion), percent-encoded
+/// triplets in the value are copied to the result, so the ones that together
+/// encode a code point count as that one character and are never split
+/// (section 3.2.1).
+func prefixOfCharacters(_ s: String, _ count: Int, keepTriplets: Bool) -> String {
+    let scalars = s.unicodeScalars
+    var end = scalars.startIndex
+    for _ in 0..<count {
+        guard end < scalars.endIndex else { return s }
+        end = keepTriplets ? endOfTriplets(in: scalars, at: end) ?? scalars.index(after: end)
+            : scalars.index(after: end)
+    }
+    return String(scalars[..<end])
+}
+
+/// The number of characters in `s`, counted as `prefixOfCharacters` does.
+func countOfCharacters(_ s: String, keepTriplets: Bool) -> Int {
+    let scalars = s.unicodeScalars
+    guard keepTriplets else { return scalars.count }
+    var count = 0
+    var i = scalars.startIndex
+    while i < scalars.endIndex {
+        i = endOfTriplets(in: scalars, at: i) ?? scalars.index(after: i)
+        count += 1
+    }
+    return count
+}
+
+/// The end of the triplets at `start` that encode one code point, or of the
+/// single triplet there when it isn't part of valid UTF-8. `nil` when there
+/// is no triplet at `start`.
+private func endOfTriplets(in s: String.UnicodeScalarView, at start: String.Index) -> String.Index? {
+    var i = start
+    func nextByte() -> UInt8? {
+        guard i < s.endIndex, s[i] == "%" else { return nil }
+        let digits = s[s.index(after: i)...].prefix(2)
+        guard digits.count == 2, let high = digits.first, let low = digits.last,
+              high.isASCII, low.isASCII,
+              let h = hexValue(UInt8(high.value)), let l = hexValue(UInt8(low.value)) else { return nil }
+        i = digits.endIndex
+        return h << 4 | l
+    }
+    guard let first = nextByte() else { return nil }
+    let single = i
+    let length = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : first >= 0xC0 ? 2 : 1
+    var bytes = [first]
+    while bytes.count < length {
+        guard let byte = nextByte() else { return single }
+        bytes.append(byte)
+    }
+    return isValidUTF8(bytes) ? i : single
 }

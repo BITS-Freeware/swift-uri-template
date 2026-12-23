@@ -1,7 +1,8 @@
 # swift-uri-template
 
 URI Templates (RFC 6570, all four levels) for Swift: parse, expand, and match a
-URI back to its variables. No dependencies. Works on macOS, iOS and Linux. Requires Swift 5.10 or later.
+URI back to its variables. No dependencies. Works on macOS,
+iOS, and Linux. Requires Swift 5.10 or later.
 
 License: MIT.
 
@@ -27,7 +28,7 @@ import URITemplate
 ## Expand a template
 
 A `URITemplate` is built from a template string. It throws if the template is
-not valid.
+not valid. `variableNames` lists the variables that it uses.
 
 ```swift
 let template = try URITemplate("https://example.com/{var}")
@@ -74,9 +75,10 @@ try URITemplate("/u/{id}").expand(with: ["id": "42"])   // "/u/42"
 ### Convenience: `Encodable`
 
 Build the values from any `Encodable` type. Each top-level key becomes a
-variable; strings, arrays of strings, and objects of strings are supported.
-The key order of an object is preserved, so associative values keep their
-order.
+variable. Strings, numbers, and booleans are supported, alone and in arrays or
+objects, and `null` counts as undefined. The pairs of an object are sorted by
+name, because `JSONEncoder` doesn't keep their order; build a `Value.assoc` for
+any other order.
 
 ```swift
 struct Query: Encodable {
@@ -124,8 +126,10 @@ delimiter cannot be told apart, so such a template throws
 
 - `URITemplate.init` throws `TemplateError` for a malformed template (e.g. an
   unterminated expression, a reserved operator, or a bad variable name).
-- `expand` throws `ExpansionError` when a prefix modifier is applied to a
-  composite or undefined value.
+- `expand` throws `ExpansionError` when a prefix modifier is applied to a list
+  or an associative array.
+- `Value.values(from:)` throws `ValueError` for a value that isn't an object, or
+  that nests lists or objects inside one another.
 - `match` throws `MatchError.ambiguousTemplate` for a template it cannot
   disambiguate.
 

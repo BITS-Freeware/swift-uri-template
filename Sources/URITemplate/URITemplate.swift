@@ -5,9 +5,9 @@ struct Piece {
     let name: String
     let encoded: String
     let isEmpty: Bool
-    /// When true, the output for this piece is `name=value` (or `name` if
-    /// empty) even for operators that normally omit the name. Used for
-    /// associative-array explode.
+    /// When true, the output for this piece is `name=value`, with the `=`
+    /// even when the value is empty, for operators that normally omit the
+    /// name. Used for associative-array explode.
     let includeName: Bool
 }
 
@@ -16,7 +16,7 @@ struct Piece {
 /// Create one from a template string; it is parsed immediately and throws
 /// `TemplateError` (with a character position) if the template is not valid.
 /// Expansion is then done with a name-to-`Value` dictionary.
-public struct URITemplate: Sendable {
+public struct URITemplate: Hashable, Sendable, CustomStringConvertible {
     public let parsed: ParsedTemplate
     public let template: String
 
@@ -26,9 +26,21 @@ public struct URITemplate: Sendable {
         self.template = template
     }
 
+    /// The template string.
+    public var description: String { template }
+
+    /// The names of the variables in the template, each once, in the order
+    /// they first appear.
+    public var variableNames: [String] {
+        var seen = Set<String>()
+        return parsed.expressions.flatMap(\.varspecs).map(\.name).filter { seen.insert($0).inserted }
+    }
+
     /// Expands the template with the given values.
     ///
-    /// M4: levels 1-4 (all operators, multiple values, prefix, explode).
+    /// Throws `ExpansionError.prefixOnComposite` when a variable with a
+    /// prefix modifier (`{var:3}`) has a list or an associative array as its
+    /// value.
     public func expand(with values: [String: Value]) throws -> String {
         var out = ""
         for part in parsed.parts {
@@ -72,7 +84,7 @@ public struct URITemplate: Sendable {
                 guard let s = value.stringValue else {
                     throw ExpansionError.prefixOnComposite(vs.name)
                 }
-                let truncated = prefixOfScalars(s, prefix)
+                let truncated = prefixOfCharacters(s, prefix, keepTriplets: keepTriplets)
                 let encoded = percentEncode(truncated, keepReserved: keepReserved, keepTriplets: keepTriplets)
                 pieces.append(Piece(name: vs.name, encoded: encoded, isEmpty: truncated.isEmpty, includeName: false))
                 continue
@@ -129,10 +141,7 @@ public struct URITemplate: Sendable {
 
         // Helper: render one piece, optionally including its name.
         func render(_ p: Piece, includeName: Bool) -> String {
-            if includeName {
-                return p.isEmpty ? p.name : "\(p.name)=\(p.encoded)"
-            }
-            return p.encoded
+            includeName ? "\(p.name)=\(p.encoded)" : p.encoded
         }
 
         switch op {

@@ -1,11 +1,9 @@
-import Foundation
-
 // MARK: - Parsed model
 
 /// A parsed URI Template (RFC 6570). The parser is purely syntactic: it
-/// follows the section 2 ABNF and does not look at variable values.
-public struct ParsedTemplate: Sendable {
-    public enum Part: Sendable {
+/// does not look at variable values.
+public struct ParsedTemplate: Hashable, Sendable {
+    public enum Part: Hashable, Sendable {
         case literal(String)
         case expression(Expression)
     }
@@ -22,10 +20,10 @@ public struct ParsedTemplate: Sendable {
 }
 
 /// One `{ ... }` expression.
-public struct Expression: Sendable {
+public struct Expression: Hashable, Sendable {
     public let op: Operator?
     public let varspecs: [VarSpec]
-    /// Character offset of the opening brace in the template.
+    /// Offset of the opening brace in the template, in Unicode code points.
     public let position: Int
 }
 
@@ -54,7 +52,7 @@ public enum Operator: Character, Equatable, Sendable {
 }
 
 /// One variable specifier: a name plus at most one modifier.
-public struct VarSpec: Sendable {
+public struct VarSpec: Hashable, Sendable {
     public let name: String
     /// Prefix length (1...9999), if the `:N` modifier is present.
     public let prefix: Int?
@@ -66,8 +64,8 @@ public struct VarSpec: Sendable {
 
 // MARK: - Errors
 
-/// A parse error. `position` is the 0-based character offset in the template
-/// where the problem was found.
+/// A parse error. `position` is the 0-based offset in `template` where the
+/// problem was found, counted in Unicode code points.
 public struct TemplateError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum Kind: Equatable, Sendable {
         case unterminatedExpression
@@ -94,210 +92,148 @@ public struct TemplateError: Error, Equatable, Sendable, CustomStringConvertible
 
 public enum URITemplateParser {
 
-    /// Parses a template. Throws `TemplateError` (with a character position)
-    /// if the template does not match the RFC 6570 section 2 grammar.
+    /// Parses a template. Throws `TemplateError` (with the position) if an
+    /// expression does not match the RFC 6570 section 2 grammar, or if the
+    /// text outside expressions holds a stray `}` or an incomplete `%XX`.
+    ///
+    /// Other characters the grammar leaves out of literals (such as a space
+    /// or `"`) are accepted, and percent-encoded by expansion.
     public static func parse(_ template: String) throws -> ParsedTemplate {
-        let chars = Array(template)
-        let n = chars.count
+        // The grammar is defined over code points. Swift `Character`s would
+        // hide a brace that a combining mark follows.
+        var parser = TemplateScanner(template)
+        return try parser.parse()
+    }
+}
+
+/// Walks the Unicode scalars of one template.
+private struct TemplateScanner {
+    let template: String
+    let scalars: [Unicode.Scalar]
+
+    init(_ template: String) {
+        self.template = template
+        self.scalars = Array(template.unicodeScalars)
+    }
+
+    func error(_ kind: TemplateError.Kind, _ position: Int) -> TemplateError {
+        TemplateError(kind: kind, position: position, template: template)
+    }
+
+    func text(_ range: Range<Int>) -> String {
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: scalars[range])
+        return String(view)
+    }
+
+    mutating func parse() throws -> ParsedTemplate {
         var parts: [ParsedTemplate.Part] = []
-        var literal = ""
+        var literalStart = 0
         var i = 0
-
-        func flushLiteral() {
-            if !literal.isEmpty {
-                parts.append(.literal(literal))
-                literal = ""
-            }
-        }
-
-        while i < n {
-            let c = chars[i]
-            switch c {
+        while i < scalars.count {
+            switch scalars[i] {
             case "{":
-                flushLiteral()
-                let (expr, next) = try parseExpression(chars: chars, open: i)
-                parts.append(.expression(expr))
-                i = next
-            case "}":
-                throw TemplateError(kind: .unmatchedClosingBrace, position: i, template: template)
-            case "%":
-                guard i + 2 < n, isHex(chars[i + 1]), isHex(chars[i + 2]) else {
-                    throw TemplateError(kind: .badPercentEncoding, position: i, template: template)
+                if literalStart < i { parts.append(.literal(text(literalStart..<i))) }
+                guard let close = scalars[i...].firstIndex(of: "}") else {
+                    throw error(.unterminatedExpression, i)
                 }
-                literal.append("%")
-                literal.append(chars[i + 1])
-                literal.append(chars[i + 2])
+                parts.append(.expression(try parseExpression(open: i, close: close)))
+                i = close + 1
+                literalStart = i
+            case "}":
+                throw error(.unmatchedClosingBrace, i)
+            case "%":
+                guard isTriplet(at: i, end: scalars.count) else { throw error(.badPercentEncoding, i) }
                 i += 3
             default:
-                literal.append(c)
                 i += 1
             }
         }
-        flushLiteral()
+        if literalStart < i { parts.append(.literal(text(literalStart..<i))) }
         return ParsedTemplate(parts: parts, template: template)
     }
 
-    // Parses the expression starting at `open` (chars[open] == "{").
-    // Returns the expression and the index just past the closing brace.
-    private static func parseExpression(chars: [Character], open: Int) throws -> (Expression, Int) {
-        let n = chars.count
-        var close = -1
-        var j = open + 1
-        while j < n {
-            if chars[j] == "}" { close = j; break }
-            j += 1
-        }
-        guard close >= 0 else {
-            throw TemplateError(kind: .unterminatedExpression, position: open, template: String(chars))
-        }
-
-        let inner = Array(chars[(open + 1)..<close])
-        var k = 0
-
-        // Operator (optional).
-        var op: Operator? = nil
-        if k < inner.count {
-            let c = inner[k]
-            if let o = Operator(character: c) {
-                op = o
-                k += 1
-            } else if isReservedOperator(c) {
-                throw TemplateError(kind: .reservedOperator, position: open + 1 + k, template: String(chars))
+    /// expression = "{" [ operator ] variable-list "}"
+    func parseExpression(open: Int, close: Int) throws -> Expression {
+        var start = open + 1
+        var op: Operator?
+        if start < close {
+            if let found = Operator(character: Character(scalars[start])) {
+                op = found
+                start += 1
+            } else if "=,!@|".unicodeScalars.contains(scalars[start]) {
+                throw error(.reservedOperator, start)
             }
         }
+        guard start < close else { throw error(.emptyVariableList, open + 1) }
 
-        // Variable list: varspec *( "," varspec ).
-        let rest = Array(inner[k...])
-        guard !rest.isEmpty else {
-            throw TemplateError(kind: .emptyVariableList, position: open + 1, template: String(chars))
+        var varspecs: [VarSpec] = []
+        while true {
+            let end = scalars[start..<close].firstIndex(of: ",") ?? close
+            if start == end { throw error(.emptyVarSpec, start) }
+            varspecs.append(try parseVarSpec(start..<end))
+            if end == close { break }
+            start = end + 1
         }
-        let varspecs = try parseVariableList(rest, base: open + 1 + k)
-        return (Expression(op: op, varspecs: varspecs, position: open), close + 1)
+        return Expression(op: op, varspecs: varspecs, position: open)
     }
 
-    private static func parseVariableList(_ rest: [Character], base: Int) throws -> [VarSpec] {
-        let template = String(rest)
-        // Split on commas, recording each segment's start offset.
-        var segments: [(start: Int, chars: [Character])] = []
-        var current: [Character] = []
-        var segStart = 0
-        for (idx, c) in rest.enumerated() {
-            if c == "," {
-                segments.append((segStart, current))
-                current = []
-                segStart = idx + 1
-            } else {
-                current.append(c)
-            }
+    /// varspec = varname [ ":" max-length / "*" ]
+    func parseVarSpec(_ range: Range<Int>) throws -> VarSpec {
+        let nameEnd = scalars[range].firstIndex { $0 == ":" || $0 == "*" } ?? range.upperBound
+        guard isVarName(range.lowerBound..<nameEnd) else { throw error(.badVarName, range.lowerBound) }
+        let name = text(range.lowerBound..<nameEnd)
+        if nameEnd == range.upperBound { return VarSpec(name: name, prefix: nil, explode: false) }
+
+        let argument = scalars[(nameEnd + 1)..<range.upperBound]
+        if scalars[nameEnd] == "*" {
+            guard argument.isEmpty else { throw error(.badModifier, nameEnd) }
+            return VarSpec(name: name, prefix: nil, explode: true)
         }
-        segments.append((segStart, current))
-        guard !segments.isEmpty else {
-            throw TemplateError(kind: .emptyVariableList, position: base, template: template)
+        // max-length = %x31-39 0*3DIGIT ; 1 to 9999
+        let digits = argument.prefix { ("0"..."9").contains($0) }
+        guard let first = digits.first, first != "0", digits.count <= 4 else {
+            throw error(.badPrefix, nameEnd)
         }
-        var out: [VarSpec] = []
-        for seg in segments {
-            if seg.chars.isEmpty {
-                throw TemplateError(kind: .emptyVarSpec, position: base + seg.start, template: template)
-            }
-            out.append(try parseVarSpec(seg.chars, base: base + seg.start))
-        }
-        return out
+        // A valid length followed by more text, as in ":2*", is a second
+        // modifier, which is not allowed.
+        guard digits.count == argument.count else { throw error(.badModifier, nameEnd) }
+        let length = digits.reduce(0) { $0 * 10 + Int($1.value - 0x30) }
+        return VarSpec(name: name, prefix: length, explode: false)
     }
 
-    private static func parseVarSpec(_ s: [Character], base: Int) throws -> VarSpec {
-        let template = String(s)
-        let n = s.count
-        // The varname ends at the first ":" or "*" (neither is a varname
-        // character); the remainder is the modifier (if any).
-        var split = n
-        for (idx, c) in s.enumerated() where c == ":" || c == "*" {
-            split = idx
-            break
-        }
-        let nameChars = Array(s[0..<split])
-        let modChars = Array(s[split..<n])
-
-        guard try validateVarName(nameChars, base: base, template: template) else {
-            throw TemplateError(kind: .badVarName, position: base, template: template)
-        }
-
-        var prefix: Int? = nil
-        var explode = false
-        if !modChars.isEmpty {
-            if modChars[0] == ":" {
-                let after = Array(modChars.dropFirst())
-                // The prefix number is the run of leading digits.
-                var dcount = 0
-                while dcount < after.count && after[dcount].isNumber { dcount += 1 }
-                let numDigits = Array(after[0..<dcount])
-                let trailing = Array(after[dcount...])
-                if numDigits.isEmpty || numDigits[0] == "0"
-                    || !(1...9999).contains(Int(String(numDigits)) ?? 0) {
-                    // Malformed number (empty, leading zero, or out of range).
-                    throw TemplateError(kind: .badPrefix, position: base + split, template: template)
-                }
-                if !trailing.isEmpty {
-                    // A valid prefix followed by more text (e.g. ":2*") is a
-                    // second modifier, which is not allowed.
-                    throw TemplateError(kind: .badModifier, position: base + split, template: template)
-                }
-                prefix = Int(String(numDigits))
-            } else if modChars[0] == "*" && modChars.count == 1 {
-                explode = true
-            } else {
-                throw TemplateError(kind: .badModifier, position: base + split, template: template)
-            }
-        }
-        return VarSpec(name: String(nameChars), prefix: prefix, explode: explode)
-    }
-
-    // Validates `varname = varchar *( ["."] varchar )`.
-    private static func validateVarName(_ s: [Character], base: Int, template: String) throws -> Bool {
-        let n = s.count
-        guard n > 0 else { return false }
-        var i = 0
-        // read one varchar
-        i = readVarchar(s, i)
-        if i == -1 { return false }
-        while i < n {
-            if s[i] == "." {
+    /// varname = varchar *( ["."] varchar )
+    func isVarName(_ range: Range<Int>) -> Bool {
+        var i = range.lowerBound
+        while true {
+            // varchar = ALPHA / DIGIT / "_" / pct-encoded
+            guard i < range.upperBound else { return false }
+            if isTriplet(at: i, end: range.upperBound) {
+                i += 3
+            } else if isNameCharacter(scalars[i]) {
                 i += 1
-                i = readVarchar(s, i)
             } else {
-                i = readVarchar(s, i)
+                return false
             }
-            if i == -1 { return false }
+            if i == range.upperBound { return true }
+            if scalars[i] == "." { i += 1 }
         }
-        return true
     }
 
-    // Reads one varchar at `i`. Returns the index just past it, or -1.
-    // varchar = ALPHA / DIGIT / "_" / pct-encoded
-    private static func readVarchar(_ s: [Character], _ i: Int) -> Int {
-        let n = s.count
-        guard i < n else { return -1 }
-        let c = s[i]
-        if c == "%" {
-            guard i + 2 < n, isHex(s[i + 1]), isHex(s[i + 2]) else { return -1 }
-            return i + 3
+    func isTriplet(at i: Int, end: Int) -> Bool {
+        i + 2 < end && scalars[i] == "%" && isHex(scalars[i + 1]) && isHex(scalars[i + 2])
+    }
+
+    func isNameCharacter(_ s: Unicode.Scalar) -> Bool {
+        switch s {
+        case "a"..."z", "A"..."Z", "0"..."9", "_": return true
+        default: return false
         }
-        if isASCIIAlnum(c) || c == "_" {
-            return i + 1
-        }
-        return -1
     }
 
-    private static func isASCIIAlnum(_ c: Character) -> Bool {
-        (c >= "0" && c <= "9") || (c >= "a" && c <= "z") || (c >= "A" && c <= "Z")
-    }
-
-    private static func isHex(_ c: Character) -> Bool {
-        (c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F")
-    }
-
-    private static func isReservedOperator(_ c: Character) -> Bool {
-        switch c {
-        case "=", ",", "!", "@", "|": return true
+    func isHex(_ s: Unicode.Scalar) -> Bool {
+        switch s {
+        case "0"..."9", "a"..."f", "A"..."F": return true
         default: return false
         }
     }

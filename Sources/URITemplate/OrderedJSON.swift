@@ -7,13 +7,14 @@ import Foundation
 /// associative-array variables depend on the order the keys appear in the
 /// JSON file (the reference implementations preserve insertion order), so
 /// the harness parses the suite files with this small ordered parser
-/// instead.
+/// instead. `Value.values(from:)` uses it to keep every digit of a number.
 enum JSONValue {
     /// An object with its keys in file order.
     case object([(String, JSONValue)])
     case array([JSONValue])
     case string(String)
-    case number(Double)
+    /// A number, as written.
+    case number(String)
     case bool(Bool)
     case null
 
@@ -33,7 +34,7 @@ enum JSONValue {
     }
 
     var numberValue: Double? {
-        if case .number(let n) = self { return n }
+        if case .number(let n) = self { return Double(n) }
         return nil
     }
 }
@@ -44,14 +45,16 @@ enum JSONValue {
 enum JSONError: Error, Equatable {
     case tooDeep
     case unexpectedEOF
-    case unexpectedCharacter(Character)
+    case unexpectedCharacter(Unicode.Scalar)
     case badString
     case badNumber
     case trailingData
 }
 
 struct OrderedJSONParser {
-    private let chars: [Character]
+    // Unicode scalars, not `Character`s: a combining mark after a quote
+    // would otherwise hide the quote.
+    private let chars: [Unicode.Scalar]
     private var pos = 0
     private var depth = 0
 
@@ -59,7 +62,7 @@ struct OrderedJSONParser {
     static let maxDepth = 256
 
     init(_ s: String) {
-        chars = Array(s)
+        chars = Array(s.unicodeScalars)
     }
 
     mutating func parse() throws -> JSONValue {
@@ -70,7 +73,7 @@ struct OrderedJSONParser {
     }
 
     private mutating func skipWS() {
-        while pos < chars.count, chars[pos].isWhitespace { pos += 1 }
+        while pos < chars.count, [" ", "\n", "\r", "\t"].contains(chars[pos]) { pos += 1 }
     }
 
     private mutating func parseValue() throws -> JSONValue {
@@ -153,7 +156,7 @@ struct OrderedJSONParser {
 
     private mutating func parseString() throws -> String {
         pos += 1 // opening quote
-        var out = ""
+        var out = String.UnicodeScalarView()
         while true {
             guard pos < chars.count else { throw JSONError.unexpectedEOF }
             let c = chars[pos]
@@ -185,22 +188,22 @@ struct OrderedJSONParser {
                         code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
                     }
                     guard let scalar = UnicodeScalar(code) else { throw JSONError.badString }
-                    out.unicodeScalars.append(scalar)
+                    out.append(scalar)
                 default: throw JSONError.badString
                 }
             } else {
                 out.append(c)
             }
         }
-        return out
+        return String(out)
     }
 
     private mutating func parseHex4() throws -> UInt32 {
         guard pos + 4 <= chars.count else { throw JSONError.badString }
         let hex = chars[pos..<pos + 4]
         // `UInt32(_:radix:)` alone would also accept a sign (`\u+041`).
-        guard hex.allSatisfy({ $0.isHexDigit && $0.isASCII }),
-              let code = UInt32(String(hex), radix: 16) else { throw JSONError.badString }
+        guard hex.allSatisfy({ $0.properties.isASCIIHexDigit }),
+              let code = UInt32(text(hex), radix: 16) else { throw JSONError.badString }
         pos += 4
         return code
     }
@@ -208,25 +211,35 @@ struct OrderedJSONParser {
     private mutating func parseNumber() throws -> JSONValue {
         let start = pos
         if pos < chars.count, chars[pos] == "-" { pos += 1 }
-        while pos < chars.count, chars[pos].isNumber { pos += 1 }
+        skipDigits()
         if pos < chars.count, chars[pos] == "." {
             pos += 1
-            while pos < chars.count, chars[pos].isNumber { pos += 1 }
+            skipDigits()
         }
         if pos < chars.count, chars[pos] == "e" || chars[pos] == "E" {
             pos += 1
             if pos < chars.count, chars[pos] == "+" || chars[pos] == "-" { pos += 1 }
-            while pos < chars.count, chars[pos].isNumber { pos += 1 }
+            skipDigits()
         }
-        let text = String(chars[start..<pos])
-        guard let d = Double(text) else { throw JSONError.badNumber }
-        return .number(d)
+        let digits = text(chars[start..<pos])
+        guard Double(digits) != nil else { throw JSONError.badNumber }
+        return .number(digits)
+    }
+
+    private mutating func skipDigits() {
+        while pos < chars.count, ("0"..."9").contains(chars[pos]) { pos += 1 }
+    }
+
+    private func text(_ slice: ArraySlice<Unicode.Scalar>) -> String {
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: slice)
+        return String(view)
     }
 
     private mutating func expectLiteral(_ lit: String) throws {
         let end = pos + lit.count
         guard end <= chars.count,
-              String(chars[pos..<end]) == lit else {
+              text(chars[pos..<end]) == lit else {
             throw JSONError.badString
         }
         pos = end

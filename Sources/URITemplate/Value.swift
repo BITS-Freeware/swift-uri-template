@@ -1,7 +1,5 @@
-import Foundation
-
 /// One name/value pair of an associative-array value.
-public struct AssocEntry: Equatable, Sendable {
+public struct AssocEntry: Hashable, Sendable {
     public let name: String
     public let value: String
 
@@ -17,7 +15,7 @@ public struct AssocEntry: Equatable, Sendable {
 /// strings (pair order kept), or undefined. An empty list or an empty
 /// associative array produces no output during expansion, the same as an
 /// undefined value (RFC 6570 section 2.3); see `isUndefined`.
-public enum Value: Equatable, Sendable {
+public enum Value: Hashable, Sendable {
     case string(String)
     case list([String])
     case assoc([AssocEntry])
