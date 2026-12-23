@@ -8,6 +8,8 @@
 struct Reading {
     let mode: DecodeMode
     let alt: Bool
+    /// True for `+` and `#`, which copy the triplets in a value.
+    var keepsTriplets = false
 }
 
 /// One variable recovered from an expression's text.
@@ -28,13 +30,14 @@ extension MatchEngine {
         let target = normalizedHexCase(text)
         // `+` and `#` keep triplets, so when the fully decoded value does not
         // re-expand to the text, keep the triplets it would not reproduce.
-        let modes: [DecodeMode] = (expr.op == .plus || expr.op == .hash) ? [.full, .keepReproducible] : [.full]
+        let keepsTriplets = expr.op == .plus || expr.op == .hash
+        let modes: [DecodeMode] = keepsTriplets ? [.full, .keepReproducible] : [.full]
         // `alt` tries the second reading where one text has two: a plain
         // list instead of an exploded assoc (`{+a*}` on `x=`), or a
         // one-item list instead of a string (`{;a}` on `;a=`).
         for mode in modes {
             for alt in [false, true] {
-                guard let bound = interpret(expr, text, Reading(mode: mode, alt: alt)) else { continue }
+                guard let bound = interpret(expr, text, Reading(mode: mode, alt: alt, keepsTriplets: keepsTriplets)) else { continue }
                 var values: [String: Value] = [:]
                 var fromPrefix = Set<String>()
                 merge(bound, into: &values, fromPrefix: &fromPrefix)
@@ -48,8 +51,9 @@ extension MatchEngine {
     /// A loose reading of `text` with no re-expansion check, for lenient
     /// matching: triplets are decoded and other characters kept as they are.
     func looseBind(_ expr: Expression, _ text: ArraySlice<UInt8>) -> [BoundVar]? {
+        let keepsTriplets = expr.op == .plus || expr.op == .hash
         for alt in [false, true] {
-            if let bound = interpret(expr, text, Reading(mode: .full, alt: alt)) { return bound }
+            if let bound = interpret(expr, text, Reading(mode: .full, alt: alt, keepsTriplets: keepsTriplets)) { return bound }
         }
         return nil
     }
@@ -118,7 +122,7 @@ extension MatchEngine {
     private func positionalValue(_ vs: VarSpec, _ pieces: [ArraySlice<UInt8>], _ r: Reading) -> Value? {
         if let prefix = vs.prefix {
             guard pieces.count == 1, let s = decode(pieces[0], r.mode),
-                  s.unicodeScalars.count <= prefix else { return nil }
+                  countOfCharacters(s, keepTriplets: r.keepsTriplets) <= prefix else { return nil }
             return .string(s)
         }
         if !vs.explode { return composite(pieces[0], r) }
@@ -143,7 +147,7 @@ extension MatchEngine {
     }
 
     /// Exploded associative-array pieces: `name=value`, or a bare name for
-    /// an empty value.
+    /// an empty value after `;`.
     private func assoc(_ pieces: [ArraySlice<UInt8>], _ r: Reading, emptyNeedsEquals: Bool) -> Value? {
         var entries: [AssocEntry] = []
         for piece in pieces {
@@ -200,7 +204,8 @@ extension MatchEngine {
                 guard let items = decodeAll(raw, r) else { return nil }
                 value = items.count == 1 ? .string(items[0]) : .list(items)
             } else if let prefix = vs.prefix {
-                guard let s = decode(raw[0], r.mode), s.unicodeScalars.count <= prefix else { return nil }
+                guard let s = decode(raw[0], r.mode),
+                      countOfCharacters(s, keepTriplets: r.keepsTriplets) <= prefix else { return nil }
                 value = .string(s)
             } else {
                 guard let v = composite(raw[0], r) else { return nil }

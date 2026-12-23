@@ -6,6 +6,20 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- An exploded associative array writes `name=` for a pair with an empty
+  value (`{keys*}` gives `a=,b=1`), as RFC 6570 section 3.2.1 says. Only `;`
+  leaves out the `=`.
+- `{+var:n}` and `{#var:n}` no longer cut a percent-encoded triplet in the
+  value: `{+v:2}` on `a%20b` gives `a%20`, not `a%25`. Triplets that encode one
+  code point count as one character.
+- A combining mark after a brace, a quote, or a digit no longer hides it. The
+  template `{a}` followed by U+0301 was reported as unterminated.
+- A `TemplateError` in a variable list carries the whole template; it carried
+  only the part at fault, which `position` did not refer to. Positions count
+  Unicode code points.
+- `Value.values(from:)` keeps every digit of integers and `Decimal`s, sorts
+  the pairs of associative arrays (their order changed from run to run), and
+  accepts strings that start with a combining mark.
 - `match` only accepts text an expression could have produced and backtracks
   over repeated literals, so every binding re-expands to the matched URI.
   `{+a}/{b}` on `x/y/z` now gives `a = "x/y"`, `b = "z"`; `{a}` and `{a*}`
@@ -38,6 +52,11 @@ All notable changes to this project are recorded here.
 
 ### Added
 
+- `URITemplate.variableNames`, the variables of a template in order.
+- `Value.values(from:)` accepts numbers and booleans inside lists and objects,
+  and leaves out `null`, which it used to refuse.
+- `URITemplate`, `ParsedTemplate`, `Value`, and the types they hold are
+  `Hashable`, and a `URITemplate` prints as its template.
 - `matchStrict(_:)` returns only bindings that re-expand to the URI.
   `match(_:)` tries that first and, when it finds nothing, still accepts
   loosely encoded URIs as before (unencoded `+`, `:` or `/` in a query

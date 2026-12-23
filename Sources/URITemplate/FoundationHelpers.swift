@@ -5,8 +5,8 @@ public enum ValueError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The top-level encoded value was not a JSON object.
     case notAnObject
     /// A value could not be represented as a string, a list of strings, or
-    /// an associative array of strings (for example a nested composite, a
-    /// number inside a list, or `null`).
+    /// an associative array of strings: a list or an object nested inside
+    /// another.
     case notRepresentable(String)
     /// The encoded value nests objects or arrays deeper than the parser
     /// accepts (256 levels).
@@ -30,10 +30,15 @@ extension Value {
     /// Builds a name-to-`Value` dictionary from an `Encodable` value.
     ///
     /// The value is encoded to JSON and each top-level key becomes a
-    /// variable. A JSON string, number, or boolean becomes a string value;
-    /// an array of strings becomes a list; an object of strings becomes an
-    /// associative array (pair order kept). Anything else throws
-    /// `ValueError`.
+    /// variable. A string, number, or boolean becomes a string value; an
+    /// array of them becomes a list; and an object of them becomes an
+    /// associative array. `null` is an undefined value (RFC 6570 section
+    /// 2.3): it is left out, at the top level and inside lists and objects.
+    /// A list or an object inside another throws `ValueError`.
+    ///
+    /// `JSONEncoder` doesn't keep the order of an object's keys, so the pairs
+    /// of an associative array are sorted by name. Build a `Value.assoc` for
+    /// any other order.
     ///
     /// ```swift
     /// struct Query: Encodable { let q: String; let tags: [String] }
@@ -60,36 +65,42 @@ extension Value {
         return out
     }
 
-    /// Maps a JSON value to a `Value`, or throws `ValueError`.
-    private static func from(json: JSONValue, key: String) throws -> Self {
+    /// Maps a JSON value to a `Value`, or throws `ValueError`. Returns `nil`
+    /// for `null`.
+    private static func from(json: JSONValue, key: String) throws -> Self? {
         switch json {
-        case .string(let s):
-            return .string(s)
-        case .number(let n):
-            return .string(formatNumber(n))
-        case .bool(let b):
-            return .string(String(b))
         case .array(let items):
-            var out: [String] = []
-            for it in items {
-                guard case .string(let s) = it else {
-                    throw ValueError.notRepresentable(key)
-                }
-                out.append(s)
-            }
-            return .list(out)
+            return .list(try items.compactMap { try scalarText($0, key: key) })
         case .object(let entries):
-            var out: [AssocEntry] = []
-            for (k, v) in entries {
-                guard case .string(let s) = v else {
-                    throw ValueError.notRepresentable(key)
-                }
-                out.append(AssocEntry(name: k, value: s))
+            let pairs = try entries.compactMap { name, value in
+                try scalarText(value, key: key).map { AssocEntry(name: name, value: $0) }
             }
-            return .assoc(out)
-        case .null:
-            throw ValueError.notRepresentable(key)
+            return .assoc(pairs.sorted { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) })
+        default:
+            return try scalarText(json, key: key).map { .string($0) }
         }
+    }
+
+    /// The text of a string, a number, or a boolean, and `nil` for `null`.
+    private static func scalarText(_ json: JSONValue, key: String) throws -> String? {
+        switch json {
+        case .string(let s): return s
+        case .number(let digits): return numberText(digits)
+        case .bool(let b): return String(b)
+        case .null: return nil
+        case .array, .object: throw ValueError.notRepresentable(key)
+        }
+    }
+
+    /// The text for a JSON number. Integers and decimals keep every digit
+    /// they were written with. A fraction of 17 digits or more is a `Double`
+    /// that some systems write in full (`0.10000000000000001`), so it is
+    /// shortened to the shortest text that reads back as the same `Double`.
+    static func numberText(_ digits: String) -> String {
+        guard digits.contains("."), let double = Double(digits) else { return digits }
+        let significant = digits.utf8.prefix { $0 != 0x65 && $0 != 0x45 }
+            .filter { (0x30...0x39).contains($0) }.drop { $0 == 0x30 }.count
+        return significant == 17 ? String(double) : digits
     }
 }
 
@@ -128,13 +139,4 @@ extension URITemplate {
         let s = try expand(with: values)
         return URLComponents(string: s)
     }
-}
-
-/// Formats a JSON number as a string: whole numbers without a trailing
-/// `.0`, fractional numbers as-is.
-private func formatNumber(_ n: Double) -> String {
-    if n == n.rounded() && abs(n) < 1e15 {
-        return String(Int64(n))
-    }
-    return String(n)
 }
