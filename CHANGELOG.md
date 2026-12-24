@@ -2,9 +2,9 @@
 
 All notable changes to this project are recorded here.
 
-## Unreleased
+## [Unreleased]
 
-## 0.2.0 — 2026-12-23
+## [0.2.0] - 2026-12-23
 
 ### Fixed
 
@@ -76,7 +76,7 @@ All notable changes to this project are recorded here.
   library API used them. Source-incompatible only for callers that imported
   them.
 
-## 0.1.0 — 2026-12-02
+## [0.1.0] - 2026-12-02
 
 First release. A dependency-free Swift library for URI Templates (RFC 6570,
 all four levels) that parses, expands, and matches a URI back to its
