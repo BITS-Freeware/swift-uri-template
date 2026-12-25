@@ -140,6 +140,10 @@ The package is held to the public
 the vendored data lives in `Tests/Conformance/`. See `docs/PERF.md` for the
 performance baseline.
 
+## Web Pages
+
+- [swift-uri-template on bristleconeit.com](https://bristleconeit.com/freeware/swift-uri-template/): what it does, how to install it, and the release notes
+
 ## Status
 
 See `ROADMAP.md` and `STATUS.md`.

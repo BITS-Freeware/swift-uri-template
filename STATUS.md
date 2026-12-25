@@ -29,3 +29,4 @@
   (decision 0009).
 - 2026-12-23: version 0.2.0.
 - 2026-12-24: releases come from a workflow once CI passes on `main`.
+- 2026-12-25: the README lists the web pages to keep current with each release.
